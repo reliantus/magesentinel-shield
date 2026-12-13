@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-13
+
 ### Fixed
 - The event purge ordered by `event_id` while filtering on `created_at`, which made MariaDB 11.8 range-scan the
   `created_at` index and filesort every expired row: about 21 s per 5,000-row batch on a 10 million row table.
