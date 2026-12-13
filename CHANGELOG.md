@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-13
+
+### Fixed
+- `GQL-003` (GraphQL schema introspection reconnaissance signal) only matched the literal `__schema`
+  field. An attacker could walk the whole schema just as effectively one type at a time with
+  `__type(name: "X")` and generate zero signal. Now matches `__type` too, with a word boundary so the
+  ubiquitous, benign `__typename` meta-field used in virtually every real query is never flagged.
+
 ## [1.0.7] - 2026-12-13
 
 ### Fixed
