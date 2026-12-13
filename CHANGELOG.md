@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-13
+
 ### Added
 - New `TPL-003` firewall signature for StyleSmuggler (CVE-2026-75650) stage 2: the `styles[first]`,
   `styles[generatorClass]`, `styles[second]` and `styles[with_resolved]` parameters (query, form or JSON
