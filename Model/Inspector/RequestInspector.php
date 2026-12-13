@@ -40,6 +40,16 @@ class RequestInspector
             if ($raw === '') {
                 continue;
             }
+            if ($surface === SignatureLibrary::SURFACE_QUERY) {
+                // A query string is application/x-www-form-urlencoded: a literal '+' means a space, the
+                // same as %20, and that is exactly how PHP decodes $_GET. Normalizer's rawurldecode()
+                // leaves a literal '+' alone (correct for RFC 3986 generally), so a payload is identical
+                // to the application either way, but a keyword signature needing real whitespace (\s+)
+                // only matched one of the two: encode every space as '+' and "x' OR '1'='1" or "UNION
+                // SELECT" slipped straight through. A literal '+' elsewhere (a JSON body, a header, a
+                // path segment, a phone number) means a literal '+', so this is query-string only.
+                $raw = str_replace('+', ' ', $raw);
+            }
             $normalized[] = [$surface, $this->normalizer->normalize($raw)];
         }
         foreach ($this->signatures->getRules() as $rule) {

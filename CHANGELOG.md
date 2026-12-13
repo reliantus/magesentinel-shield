@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- WAF bypass: on the query-string surface, a keyword signature that requires real whitespace (`\s+`)
+  between tokens - the SQL injection OR/AND and UNION...SELECT branches, and the command-injection tool-name
+  branches - could be dodged by encoding every space as a literal `+` instead of `%20`. A query string is
+  form-encoded, so PHP's own `$_GET` parsing (and the application) treats `+` as a space either way; only the
+  WAF's own decoding (`rawurldecode()`, which leaves `+` untouched) treated them differently.
+
 ## [1.0.3] - 2026-12-13
 
 ### Changed
