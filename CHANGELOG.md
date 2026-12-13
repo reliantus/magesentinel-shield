@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-13
+
+### Fixed
+- Every rate limit, threat score and ban was keyed on the exact client IP, `/128` included for IPv6.
+  A residential or mobile ISP routinely delegates a whole `/64` to one customer, who can freely pick
+  any address inside it per request (IPv6 privacy extensions do this automatically), getting a fresh
+  identity for every bucket at once. `ClientIp::resolve()` now collapses IPv6 addresses to their `/64`
+  network before anything keys on them; IPv4 is unchanged.
+
 ## [1.0.9] - 2026-12-13
 
 ### Fixed
