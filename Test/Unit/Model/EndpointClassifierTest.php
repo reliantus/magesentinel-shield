@@ -165,4 +165,28 @@ class EndpointClassifierTest extends TestCase
         $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
         $this->assertArrayNotHasKey('GQL-003', $result['signals']);
     }
+
+    /**
+     * /v1/tfa/provider/*\/authenticate is a second, "anonymous"-resource path to an admin access
+     * token (username+password+OTP) that is distinct from /v1/integration/admin/token, and a stolen
+     * or guessed password otherwise lets an attacker brute-force the OTP against it unthrottled.
+     */
+    public function testTwoFactorAuthProviderEndpointsShareTheLoginBucket(): void
+    {
+        foreach ([
+            '/rest/V1/tfa/provider/google/authenticate',
+            '/rest/V1/tfa/provider/authy/authenticate',
+            '/rest/V1/tfa/provider/authy/send-token/sms',
+            '/rest/V1/tfa/provider/duo_security/authenticate',
+            '/rest/V1/tfa/provider/u2fkey/verify',
+        ] as $uri) {
+            $result = (new EndpointClassifier())->classify(
+                $this->request('POST', $uri),
+                'webapi_rest',
+                '{"username":"admin","password":"x","otp":"123456"}'
+            );
+            $this->assertSame(1, $result['buckets']['login'] ?? null, "$uri must be bucketed as login");
+            $this->assertSame('admin', $result['account']);
+        }
+    }
 }

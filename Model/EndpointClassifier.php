@@ -66,6 +66,12 @@ class EndpointClassifier
     /** [method, path regex, bucket] — REST (lower-cased path, store code agnostic). */
     private const REST_ROUTES = [
         ['POST', '#/v1/integration/(?:customer|admin)/token/?$#', 'login'],
+        // Every /v1/tfa/provider/* "anonymous" endpoint (google/authy/duo_security/u2fkey authenticate,
+        // verify, send-token, configure, activate) takes a username+password and is a second path to an
+        // admin access token or a password oracle - none of it is covered by the primary token route
+        // above, so without this a stolen/guessed password lets an attacker brute-force the OTP/passcode
+        // completely unthrottled.
+        ['POST', '#/v1/tfa/provider/#', 'login'],
         ['POST', '#/v1/customers/?$#', 'register'],
         ['PUT', '#/v1/customers/password/?$#', 'password_reset'],
         ['POST', '#/v1/customers/resetpassword/?$#', 'password_reset'],
