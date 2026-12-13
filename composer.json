@@ -1,0 +1,59 @@
+{
+    "name": "reliantus/module-magesentinel-shield",
+    "description": "Free in-store security for Adobe Commerce and Magento Open Source: request firewall, PolyShell-class upload guard, log-poisoning protection, rate limiting against credential stuffing and card testing, auto-ban, skimmer and backdoor integrity monitoring, and a security posture audit. By ReliantUs, makers of the MageSentinel scanner.",
+    "type": "magento2-module",
+    "license": "MIT",
+    "keywords": [
+        "magento",
+        "magento2",
+        "adobe-commerce",
+        "security",
+        "waf",
+        "magecart",
+        "skimmer",
+        "rate-limiting",
+        "card-testing",
+        "credential-stuffing",
+        "polyshell",
+        "magesentinel"
+    ],
+    "homepage": "https://magesentinel.reliantus.digital/",
+    "authors": [
+        {
+            "name": "ReliantUs Pty Ltd",
+            "homepage": "https://reliantus.digital/",
+            "role": "Developer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/reliantus/magesentinel-shield/issues",
+        "source": "https://github.com/reliantus/magesentinel-shield",
+        "security": "https://github.com/reliantus/magesentinel-shield/security/policy"
+    },
+    "require": {
+        "php": "~8.3.0||~8.4.0||~8.5.0",
+        "magento/framework": "^103.0.7",
+        "magento/module-authorization": "*",
+        "magento/module-backend": "*",
+        "magento/module-config": "*",
+        "magento/module-cron": "*",
+        "magento/module-email": "*",
+        "magento/module-store": "*",
+        "magento/module-user": "*"
+    },
+    "suggest": {
+        "ext-gd": "Re-encodes customer-uploaded images so hidden payloads are destroyed",
+        "ext-intl": "Unicode NFKC normalisation in the request firewall (catches full-width character evasion)"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "ReliantUs\\MageSentinelShield\\": ""
+        }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5"
+    }
+}

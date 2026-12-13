@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="controller_front_send_response_before">
+        <observer name="magesentinel_shield_security_headers" instance="ReliantUs\MageSentinelShield\Observer\SecurityHeaders"/>
+    </event>
+    <event name="admin_user_save_before">
+        <observer name="magesentinel_shield_admin_user_before" instance="ReliantUs\MageSentinelShield\Observer\AdminUserSaveBefore"/>
+    </event>
+    <event name="admin_user_save_after">
+        <observer name="magesentinel_shield_admin_user_after" instance="ReliantUs\MageSentinelShield\Observer\AdminUserSaveAfter"/>
+    </event>
+</config>

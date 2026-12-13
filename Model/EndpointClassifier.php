@@ -1,0 +1,210 @@
+<?php
+declare(strict_types=1);
+
+namespace ReliantUs\MageSentinelShield\Model;
+
+use Magento\Framework\App\Request\Http as HttpRequest;
+
+/**
+ * Maps a request to the abuse-prone business flows that automated (increasingly LLM-driven) bots target:
+ * credential stuffing, fake registrations, password-reset abuse, card testing, coupon brute force,
+ * account enumeration, contact/review spam and guest-cart file uploads (PolyShell delivery).
+ *
+ * Signature-less by design: these requests look perfectly valid to a WAF, so the only reliable
+ * signal is velocity per IP, per account and per cart.
+ */
+class EndpointClassifier
+{
+    /** GraphQL operation name => bucket */
+    private const GRAPHQL_OPERATIONS = [
+        'generateCustomerToken' => 'login',
+        'generateCustomerTokenAsAdmin' => 'login',
+        'exchangeExternalCustomerToken' => 'login',
+        'createCustomer' => 'register',
+        'createCustomerV2' => 'register',
+        'requestPasswordResetEmail' => 'password_reset',
+        'resetPassword' => 'password_reset',
+        'changeCustomerPassword' => 'password_reset',
+        'placeOrder' => 'payment',
+        'setPaymentMethodAndPlaceOrder' => 'payment',
+        'setPaymentMethodOnCart' => 'payment',
+        'createBraintreeClientToken' => 'payment',
+        'createPaypalExpressToken' => 'payment',
+        'applyCouponToCart' => 'coupon',
+        'applyCouponsToCart' => 'coupon',
+        'isEmailAvailable' => 'enumeration',
+        'contactUs' => 'spam',
+        'subscribeEmailToNewsletter' => 'spam',
+        'createProductReview' => 'spam',
+        'sendEmailToFriend' => 'spam',
+        'createGuestCart' => 'cart',
+        'createEmptyCart' => 'cart',
+    ];
+
+    /** Buckets where repeating the operation inside ONE request (alias batching) is an attack. */
+    private const NO_BATCH_BUCKETS = ['login', 'password_reset', 'coupon', 'payment', 'enumeration', 'register'];
+
+    /** [method regex, path regex, bucket] — storefront controllers (lower-cased path). */
+    private const FRONTEND_ROUTES = [
+        ['POST', '#(?:^|/)customer/account/loginpost#', 'login'],
+        ['POST', '#(?:^|/)customer/ajax/login#', 'login'],
+        ['POST', '#(?:^|/)customer/account/createpost#', 'register'],
+        ['POST', '#(?:^|/)customer/account/(?:forgotpasswordpost|resetpasswordpost)#', 'password_reset'],
+        ['POST', '#(?:^|/)checkout/cart/couponpost#', 'coupon'],
+        ['POST', '#(?:^|/)(?:contact/index/post|newsletter/subscriber/new|review/product/post|sendfriend/product/sendmail'
+            . '|productalert/add)#', 'spam'],
+        ['POST', '#(?:^|/)(?:multishipping/checkout/overviewpost|paypal/express/placeorder|braintree/paypal/placeorder)#', 'payment'],
+    ];
+
+    /** [method, path regex, bucket] — REST (lower-cased path, store code agnostic). */
+    private const REST_ROUTES = [
+        ['POST', '#/v1/integration/(?:customer|admin)/token/?$#', 'login'],
+        ['POST', '#/v1/customers/?$#', 'register'],
+        ['PUT', '#/v1/customers/password/?$#', 'password_reset'],
+        ['POST', '#/v1/customers/resetpassword/?$#', 'password_reset'],
+        ['POST', '#/v1/customers/isemailavailable/?$#', 'enumeration'],
+        ['POST|PUT', '#/v1/(?:guest-carts/[^/]+|carts/mine)/(?:payment-information|order|selected-payment-method)/?$#', 'payment'],
+        ['PUT|POST', '#/v1/(?:guest-carts/[^/]+|carts/mine)/coupons/#', 'coupon'],
+        ['POST', '#/v1/guest-carts/?$#', 'cart'],
+    ];
+
+    /**
+     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string}
+     *         buckets: bucket => hits; signals: ruleId => score (abuse patterns)
+     */
+    public function classify(HttpRequest $request, string $area, string $body): array
+    {
+        $result = ['buckets' => [], 'signals' => [], 'account' => null, 'cart' => null];
+        $method = strtoupper((string)$request->getMethod());
+        $path = strtolower((string)parse_url((string)$request->getRequestUri(), PHP_URL_PATH));
+
+        if ($area === 'graphql') {
+            return $this->classifyGraphQl($request, $body, $result);
+        }
+
+        $routes = $area === 'frontend' ? self::FRONTEND_ROUTES : (str_starts_with($area, 'webapi') ? self::REST_ROUTES : []);
+        foreach ($routes as [$methods, $pattern, $bucket]) {
+            if (preg_match('#^(?:' . $methods . ')$#', $method) && preg_match($pattern, $path)) {
+                $result['buckets'][$bucket] = 1;
+                break;
+            }
+        }
+
+        if (str_starts_with($area, 'webapi')) {
+            if ($method === 'POST' && preg_match('#/v1/guest-carts/[^/]+/items/?$#', $path)
+                && stripos($body, 'file_info') !== false) {
+                $result['buckets']['upload'] = 1;
+            }
+            if (isset($result['buckets']['payment']) && preg_match('#/v1/guest-carts/([^/]+)/#', $path, $m)) {
+                $result['cart'] = $m[1];
+            }
+            if (isset($result['buckets']['login'])) {
+                $decoded = json_decode($body, true);
+                $result['account'] = is_array($decoded) && is_string($decoded['username'] ?? null)
+                    ? $decoded['username'] : null;
+            }
+        } elseif ($area === 'frontend' && isset($result['buckets']['login'])) {
+            $login = $request->getPost('login');
+            if (is_array($login) && is_string($login['username'] ?? null)) {
+                $result['account'] = $login['username'];
+            } else {
+                $decoded = json_decode($body, true);
+                $result['account'] = is_array($decoded) && is_string($decoded['username'] ?? null)
+                    ? $decoded['username'] : null;
+            }
+        }
+
+        if ($result['account'] !== null) {
+            $result['account'] = strtolower(trim($result['account']));
+        }
+        return $result;
+    }
+
+    /**
+     * @param array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string} $result
+     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string}
+     */
+    private function classifyGraphQl(HttpRequest $request, string $body, array $result): array
+    {
+        $operations = [];
+        $decoded = $body !== '' ? json_decode($body, true) : null;
+        if (is_array($decoded) && array_is_list($decoded)) {
+            // Batched operations: one HTTP request, many GraphQL documents.
+            if (count($decoded) > 10) {
+                $result['signals']['GQL-002'] = 5;
+            }
+            $operations = $decoded;
+        } elseif (is_array($decoded)) {
+            $operations = [$decoded];
+        } elseif ($request->getParam('query')) {
+            $operations = [['query' => (string)$request->getParam('query'), 'variables' => $request->getParam('variables')]];
+        } elseif ($body !== '') {
+            $operations = [['query' => $body]]; // application/graphql
+        }
+
+        foreach ($operations as $operation) {
+            if (!is_array($operation) || !is_string($operation['query'] ?? null)) {
+                continue;
+            }
+            $query = $operation['query'];
+            // Remove "mutation Name" / "query Name" / "fragment Name on" headers so they are not counted as fields.
+            $fields = preg_replace('/\b(?:mutation|query|subscription|fragment)\s+[_A-Za-z]\w*/', ' ', $query) ?? $query;
+            foreach (self::GRAPHQL_OPERATIONS as $name => $bucket) {
+                $count = preg_match_all('/(?<![\w$])' . $name . '\s*(?=[({@])/', $fields);
+                if (!$count) {
+                    continue;
+                }
+                $result['buckets'][$bucket] = ($result['buckets'][$bucket] ?? 0) + $count;
+                if ($count > 1 && in_array($bucket, self::NO_BATCH_BUCKETS, true)) {
+                    $result['signals']['GQL-001'] = 10; // alias batching brute force
+                }
+                if ($bucket === 'login' && $result['account'] === null) {
+                    $result['account'] = $this->extractEmail($query, $operation['variables'] ?? null);
+                }
+                if ($bucket === 'payment' && $result['cart'] === null) {
+                    $result['cart'] = $this->extractCartId($query, $operation['variables'] ?? null);
+                }
+            }
+            if (str_contains($query, '__schema')) {
+                $result['signals']['GQL-003'] = 2; // schema introspection = reconnaissance
+            }
+        }
+        if ($result['account'] !== null) {
+            $result['account'] = strtolower(trim($result['account']));
+        }
+        return $result;
+    }
+
+    private function extractEmail(string $query, mixed $variables): ?string
+    {
+        if (is_string($variables)) {
+            $variables = json_decode($variables, true);
+        }
+        if (is_array($variables)) {
+            foreach (['email', 'username'] as $key) {
+                if (is_string($variables[$key] ?? null)) {
+                    return $variables[$key];
+                }
+            }
+        }
+        return preg_match('/\bemail\s*:\s*"([^"]{1,254})"/', $query, $m) ? $m[1] : null;
+    }
+
+    private function extractCartId(string $query, mixed $variables): ?string
+    {
+        if (is_string($variables)) {
+            $variables = json_decode($variables, true);
+        }
+        if (is_array($variables)) {
+            foreach (['cartId', 'cart_id'] as $key) {
+                if (is_string($variables[$key] ?? null)) {
+                    return $variables[$key];
+                }
+            }
+            if (is_array($variables['input'] ?? null) && is_string($variables['input']['cart_id'] ?? null)) {
+                return $variables['input']['cart_id'];
+            }
+        }
+        return preg_match('/\bcart_id\s*:\s*"([^"]{1,64})"/', $query, $m) ? $m[1] : null;
+    }
+}

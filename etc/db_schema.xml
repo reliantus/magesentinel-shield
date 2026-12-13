@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="magesentinel_event" resource="default" engine="innodb" comment="MageSentinel Shield Security Events">
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" identity="true" comment="Event ID"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created At (UTC)"/>
+        <column xsi:type="varchar" name="severity" length="16" nullable="false" default="info" comment="Severity"/>
+        <column xsi:type="varchar" name="category" length="64" nullable="false" default="" comment="Category"/>
+        <column xsi:type="varchar" name="rule_id" length="64" nullable="false" default="" comment="Rule ID"/>
+        <column xsi:type="varchar" name="client_ip" length="45" nullable="false" default="" comment="Client IP"/>
+        <column xsi:type="varchar" name="area" length="32" nullable="false" default="" comment="Area"/>
+        <column xsi:type="varchar" name="method" length="10" nullable="false" default="" comment="HTTP Method"/>
+        <column xsi:type="varchar" name="uri" length="1024" nullable="false" default="" comment="Sanitised URI"/>
+        <column xsi:type="varchar" name="user_agent" length="255" nullable="false" default="" comment="Sanitised User Agent"/>
+        <column xsi:type="int" name="score" unsigned="false" nullable="false" default="0" comment="Score"/>
+        <column xsi:type="varchar" name="action" length="16" nullable="false" default="" comment="Action Taken"/>
+        <column xsi:type="varchar" name="fingerprint" length="64" nullable="true" comment="Correlation Fingerprint"/>
+        <column xsi:type="text" name="details" nullable="true" comment="Sanitised Details"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="event_id"/>
+        </constraint>
+        <index referenceId="MAGESENTINEL_EVENT_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+        <index referenceId="MAGESENTINEL_EVENT_CLIENT_IP" indexType="btree">
+            <column name="client_ip"/>
+        </index>
+        <index referenceId="MAGESENTINEL_EVENT_CATEGORY_FINGERPRINT" indexType="btree">
+            <column name="category"/>
+            <column name="fingerprint"/>
+        </index>
+    </table>
+    <table name="magesentinel_ban" resource="default" engine="innodb" comment="MageSentinel Shield IP Bans">
+        <column xsi:type="int" name="ban_id" unsigned="true" nullable="false" identity="true" comment="Ban ID"/>
+        <column xsi:type="varchar" name="ip" length="45" nullable="false" comment="IP Address"/>
+        <column xsi:type="varchar" name="reason" length="255" nullable="false" default="" comment="Reason"/>
+        <column xsi:type="int" name="score" unsigned="false" nullable="false" default="0" comment="Threat Score"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created At (UTC)"/>
+        <column xsi:type="timestamp" name="expires_at" nullable="true" comment="Expires At (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="ban_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="MAGESENTINEL_BAN_IP">
+            <column name="ip"/>
+        </constraint>
+        <index referenceId="MAGESENTINEL_BAN_EXPIRES_AT" indexType="btree">
+            <column name="expires_at"/>
+        </index>
+    </table>
+    <table name="magesentinel_baseline" resource="default" engine="innodb" comment="MageSentinel Shield Integrity Baseline">
+        <column xsi:type="int" name="baseline_id" unsigned="true" nullable="false" identity="true" comment="Baseline ID"/>
+        <column xsi:type="varchar" name="check_code" length="64" nullable="false" comment="Check Code"/>
+        <column xsi:type="varchar" name="item_hash" length="40" nullable="false" comment="SHA1 of Item Key"/>
+        <column xsi:type="varchar" name="item_label" length="1024" nullable="false" default="" comment="Item Label"/>
+        <column xsi:type="varchar" name="content_hash" length="64" nullable="false" default="" comment="Content Hash"/>
+        <column xsi:type="timestamp" name="updated_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="true" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="baseline_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="MAGESENTINEL_BASELINE_CHECK_ITEM">
+            <column name="check_code"/>
+            <column name="item_hash"/>
+        </constraint>
+    </table>
+</schema>

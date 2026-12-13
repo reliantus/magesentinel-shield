@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <!-- Schedule is configurable: Stores > Configuration > ReliantUs > MageSentinel Shield > Integrity Monitoring -->
+        <job name="magesentinel_shield_integrity_scan" instance="ReliantUs\MageSentinelShield\Cron\IntegrityScan" method="execute">
+            <config_path>magesentinel_shield/integrity/scan_schedule</config_path>
+        </job>
+        <job name="magesentinel_shield_ban_sync" instance="ReliantUs\MageSentinelShield\Cron\BanSync" method="execute">
+            <schedule>*/5 * * * *</schedule>
+        </job>
+        <job name="magesentinel_shield_cleanup" instance="ReliantUs\MageSentinelShield\Cron\Cleanup" method="execute">
+            <schedule>40 3 * * *</schedule>
+        </job>
+    </group>
+</config>

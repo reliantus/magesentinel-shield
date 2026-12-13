@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+
+namespace ReliantUs\MageSentinelShield\Model\Inspector;
+
+use Magento\Framework\App\Request\Http as HttpRequest;
+
+/**
+ * Inspects every attacker-controllable surface of a request: path, query string, form fields,
+ * raw REST/GraphQL bodies, request headers (header injection was a StyleSmuggler delivery channel)
+ * and cookies (critical rule classes only).
+ */
+class RequestInspector
+{
+    private const SKIPPED_HEADERS = ['HTTP_COOKIE', 'HTTP_AUTHORIZATION', 'HTTP_X_MAGENTO_CACHE_ID'];
+
+    public function __construct(
+        private readonly Normalizer $normalizer,
+        private readonly SignatureLibrary $signatures
+    ) {
+    }
+
+    /**
+     * @param string[] $skipCategories rule categories to ignore (e.g. for trusted admin integrations)
+     */
+    public function inspect(HttpRequest $request, int $maxBodyBytes, array $skipCategories = []): InspectionResult
+    {
+        return $this->inspectSurfaces($this->collectSurfaces($request, $maxBodyBytes), $skipCategories);
+    }
+
+    /**
+     * @param array<int, array{0:string,1:string}> $surfaces list of [surface, raw value]
+     * @param string[] $skipCategories
+     */
+    public function inspectSurfaces(array $surfaces, array $skipCategories = []): InspectionResult
+    {
+        $matches = [];
+        $normalized = [];
+        foreach ($surfaces as [$surface, $raw]) {
+            if ($raw === '') {
+                continue;
+            }
+            $normalized[] = [$surface, $this->normalizer->normalize($raw)];
+        }
+        foreach ($this->signatures->getRules() as $rule) {
+            if (isset($matches[$rule['id']]) || in_array($rule['category'], $skipCategories, true)) {
+                continue;
+            }
+            foreach ($normalized as [$surface, $value]) {
+                if (!in_array($surface, $rule['surfaces'], true)) {
+                    continue;
+                }
+                if (preg_match($rule['pattern'], $value) === 1) {
+                    $matches[$rule['id']] = [
+                        'id' => $rule['id'],
+                        'category' => $rule['category'],
+                        'score' => $rule['score'],
+                        'surface' => $surface,
+                        'description' => $rule['description'],
+                    ];
+                    break;
+                }
+            }
+        }
+        return new InspectionResult(array_values($matches));
+    }
+
+    /**
+     * @return array<int, array{0:string,1:string}>
+     */
+    public function collectSurfaces(HttpRequest $request, int $maxBodyBytes): array
+    {
+        $surfaces = [];
+        $uri = (string)$request->getRequestUri();
+        $surfaces[] = [SignatureLibrary::SURFACE_PATH, (string)parse_url($uri, PHP_URL_PATH)];
+        $surfaces[] = [SignatureLibrary::SURFACE_QUERY, (string)$request->getServer('QUERY_STRING')];
+
+        $post = $this->toArray($request->getPost());
+        if ($post) {
+            $surfaces[] = [SignatureLibrary::SURFACE_POST, $this->flatten($post)];
+        } elseif (!in_array(strtoupper((string)$request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true)) {
+            $contentType = strtolower((string)$request->getHeader('Content-Type'));
+            if ($maxBodyBytes > 0 && !str_contains($contentType, 'multipart/form-data')) {
+                $surfaces[] = [SignatureLibrary::SURFACE_BODY, $this->boundedBody((string)$request->getContent(), $maxBodyBytes)];
+            }
+        }
+
+        $headers = [];
+        foreach ($this->toArray($request->getServer()) as $key => $value) {
+            if (is_string($key) && str_starts_with($key, 'HTTP_') && !in_array($key, self::SKIPPED_HEADERS, true)) {
+                $headers[] = $key . ': ' . (is_scalar($value) ? (string)$value : '');
+            }
+        }
+        $surfaces[] = [SignatureLibrary::SURFACE_HEADER, implode("\n", $headers)];
+        $surfaces[] = [SignatureLibrary::SURFACE_COOKIE, (string)$request->getServer('HTTP_COOKIE')];
+        return $surfaces;
+    }
+
+    /**
+     * Inspect head and tail of oversized bodies so payloads cannot simply be padded past the limit.
+     */
+    private function boundedBody(string $body, int $max): string
+    {
+        if ($max <= 0) {
+            return '';
+        }
+        if (strlen($body) <= $max) {
+            return $body;
+        }
+        $half = intdiv($max, 2);
+        return substr($body, 0, $half) . "\n" . substr($body, -$half);
+    }
+
+    private function flatten(array $data, string $prefix = '', int $depth = 0): string
+    {
+        if ($depth > 8) {
+            return '';
+        }
+        $lines = [];
+        foreach ($data as $key => $value) {
+            $name = $prefix === '' ? (string)$key : $prefix . '[' . $key . ']';
+            if (is_array($value)) {
+                $lines[] = $this->flatten($value, $name, $depth + 1);
+            } elseif (is_scalar($value)) {
+                $lines[] = $name . '=' . $value;
+            }
+        }
+        return implode("\n", $lines);
+    }
+
+    private function toArray(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+        if (is_object($value) && method_exists($value, 'toArray')) {
+            return (array)$value->toArray();
+        }
+        return [];
+    }
+}

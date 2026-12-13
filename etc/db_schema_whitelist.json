@@ -1,0 +1,60 @@
+{
+    "magesentinel_event": {
+        "column": {
+            "event_id": true,
+            "created_at": true,
+            "severity": true,
+            "category": true,
+            "rule_id": true,
+            "client_ip": true,
+            "area": true,
+            "method": true,
+            "uri": true,
+            "user_agent": true,
+            "score": true,
+            "action": true,
+            "fingerprint": true,
+            "details": true
+        },
+        "index": {
+            "MAGESENTINEL_EVENT_CREATED_AT": true,
+            "MAGESENTINEL_EVENT_CLIENT_IP": true,
+            "MAGESENTINEL_EVENT_CATEGORY_FINGERPRINT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "magesentinel_ban": {
+        "column": {
+            "ban_id": true,
+            "ip": true,
+            "reason": true,
+            "score": true,
+            "created_at": true,
+            "expires_at": true
+        },
+        "index": {
+            "MAGESENTINEL_BAN_EXPIRES_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "MAGESENTINEL_BAN_IP": true
+        }
+    },
+    "magesentinel_baseline": {
+        "column": {
+            "baseline_id": true,
+            "check_code": true,
+            "item_hash": true,
+            "item_label": true,
+            "content_hash": true,
+            "updated_at": true
+        },
+        "index": {},
+        "constraint": {
+            "PRIMARY": true,
+            "MAGESENTINEL_BASELINE_CHECK_ITEM": true
+        }
+    }
+}

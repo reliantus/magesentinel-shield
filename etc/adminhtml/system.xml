@@ -1,0 +1,257 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="reliantus" translate="label" sortOrder="1000"><label>ReliantUs</label></tab>
+        <section id="magesentinel_shield" translate="label" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+            <label>MageSentinel Shield</label>
+            <tab>reliantus</tab>
+            <resource>ReliantUs_MageSentinelShield::config</resource>
+            <group id="general" translate="label" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>General</label>
+                <comment><![CDATA[Free, open-source in-store protection by <a href="https://reliantus.digital/" target="_blank" rel="noopener">ReliantUs</a>. Shield blocks attacks inside the store. To see what attackers see from outside (missing patches, exposed files, skimmer indicators), run a scan with <a href="https://magesentinel.reliantus.digital/" target="_blank" rel="noopener">MageSentinel</a>. Documentation and issues: <a href="https://github.com/reliantus/magesentinel-shield" target="_blank" rel="noopener">GitHub</a>.]]></comment>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable MageSentinel Shield</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="mode" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Mode</label>
+                    <source_model>ReliantUs\MageSentinelShield\Model\Config\Source\Mode</source_model>
+                    <comment>Block: stop malicious requests. Monitor: detect and log only (use for a first rollout).</comment>
+                </field>
+                <field id="trusted_proxies" translate="label" type="textarea" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Trusted Proxies (IP/CIDR, comma separated)</label>
+                    <comment>Only when REMOTE_ADDR is in this list is the client IP header trusted. Add your CDN/WAF egress ranges (e.g. Fastly, Cloudflare).</comment>
+                </field>
+                <field id="client_ip_header" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Client IP Header</label>
+                    <comment>E.g. X-Forwarded-For, CF-Connecting-IP, Fastly-Client-IP, True-Client-IP.</comment>
+                </field>
+                <field id="ip_allowlist" translate="label" type="textarea" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never Block IPs (IP/CIDR, comma separated)</label>
+                    <comment>Monitoring probes, office egress, payment-provider callbacks.</comment>
+                </field>
+            </group>
+            <group id="waf" translate="label" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Request Firewall (application-layer)</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="block_score" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Block Score</label>
+                    <comment>A request whose matched signatures add up to this score is blocked.</comment>
+                </field>
+                <field id="max_body_bytes" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Max Body Bytes Inspected</label>
+                    <comment>Larger bodies are inspected at the head and tail. Inspection costs about 25 ms per MB.</comment>
+                </field>
+                <field id="trusted_max_body_bytes" translate="label" type="text" sortOrder="35" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Max Body Bytes for Admin/Integration Tokens</label>
+                    <validate>validate-zero-or-greater validate-digits</validate>
+                    <comment>Inspection window for authenticated admin and integration API calls (bulk imports). 0 skips their request body; path, query and headers are still inspected.</comment>
+                </field>
+                <field id="block_version_disclosure" translate="label" type="select" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Block /magento_version</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Stops version fingerprinting used by automated exploit tooling.</comment>
+                </field>
+            </group>
+            <group id="ratelimit" translate="label" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Rate Limiting (credential stuffing, card testing, enumeration)</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="login_limit" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Login per IP - Limit</label>
+                </field>
+                <field id="login_period" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Login per IP - Period (seconds)</label>
+                </field>
+                <field id="login_account_limit" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Login per Account (all IPs) - Limit</label>
+                </field>
+                <field id="login_account_period" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Login per Account (all IPs) - Period (seconds)</label>
+                </field>
+                <field id="register_limit" translate="label" type="text" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Registration - Limit</label>
+                </field>
+                <field id="register_period" translate="label" type="text" sortOrder="70" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Registration - Period (seconds)</label>
+                </field>
+                <field id="password_reset_limit" translate="label" type="text" sortOrder="80" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Password Reset - Limit</label>
+                </field>
+                <field id="password_reset_period" translate="label" type="text" sortOrder="90" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Password Reset - Period (seconds)</label>
+                </field>
+                <field id="payment_limit" translate="label" type="text" sortOrder="100" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Payment / Place Order per IP - Limit</label>
+                </field>
+                <field id="payment_period" translate="label" type="text" sortOrder="110" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Payment / Place Order per IP - Period (seconds)</label>
+                </field>
+                <field id="payment_cart_limit" translate="label" type="text" sortOrder="120" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Payment Attempts per Cart - Limit</label>
+                </field>
+                <field id="payment_cart_period" translate="label" type="text" sortOrder="130" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Payment Attempts per Cart - Period (seconds)</label>
+                </field>
+                <field id="coupon_limit" translate="label" type="text" sortOrder="140" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Coupon Apply - Limit</label>
+                </field>
+                <field id="coupon_period" translate="label" type="text" sortOrder="150" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Coupon Apply - Period (seconds)</label>
+                </field>
+                <field id="enumeration_limit" translate="label" type="text" sortOrder="160" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Email Availability Check - Limit</label>
+                </field>
+                <field id="enumeration_period" translate="label" type="text" sortOrder="170" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Email Availability Check - Period (seconds)</label>
+                </field>
+                <field id="spam_limit" translate="label" type="text" sortOrder="180" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Contact / Newsletter / Review / Send-to-Friend - Limit</label>
+                </field>
+                <field id="spam_period" translate="label" type="text" sortOrder="190" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Contact / Newsletter / Review / Send-to-Friend - Period (seconds)</label>
+                </field>
+                <field id="upload_limit" translate="label" type="text" sortOrder="200" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Cart File Upload - Limit</label>
+                </field>
+                <field id="upload_period" translate="label" type="text" sortOrder="210" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Cart File Upload - Period (seconds)</label>
+                </field>
+                <field id="cart_limit" translate="label" type="text" sortOrder="220" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Cart Creation - Limit</label>
+                </field>
+                <field id="cart_period" translate="label" type="text" sortOrder="230" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Cart Creation - Period (seconds)</label>
+                </field>
+                <field id="global_limit" translate="label" type="text" sortOrder="240" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Global Requests per IP (0 = off) - Limit</label>
+                </field>
+                <field id="global_period" translate="label" type="text" sortOrder="250" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Global Requests per IP (0 = off) - Period (seconds)</label>
+                </field>
+            </group>
+            <group id="ban" translate="label" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Automatic Ban (threat score)</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="threshold" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Ban Threshold Score</label>
+                </field>
+                <field id="window" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Score Window (seconds)</label>
+                </field>
+                <field id="duration" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Ban Duration (seconds)</label>
+                </field>
+            </group>
+            <group id="upload" translate="label" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Upload Guard (PolyShell class)</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="allowed_image_extensions" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Allowed Image Extensions</label>
+                </field>
+                <field id="reencode_untrusted" translate="label" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Re-encode Guest/Customer Images (CDR)</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Rebuilds uploaded images from pixels with GD, destroying appended or embedded payloads.</comment>
+                </field>
+                <field id="max_megapixels" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Max Image Megapixels</label>
+                    <comment>Decompression-bomb protection and memory cap for re-encoding (about 4-5 bytes of memory per pixel). 16 MP covers typical customer uploads.</comment>
+                </field>
+            </group>
+            <group id="headers" translate="label" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Security Headers</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="hsts" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Send HSTS on HTTPS</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="hsts_max_age" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>HSTS max-age</label>
+                </field>
+                <field id="permissions_policy" translate="label" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Permissions-Policy</label>
+                </field>
+                <field id="referrer_policy" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Referrer-Policy</label>
+                </field>
+            </group>
+            <group id="admin" translate="label" sortOrder="70" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Admin Protection</label>
+                <field id="ip_allowlist" translate="label" type="textarea" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Admin IP Allowlist (IP/CIDR, comma separated)</label>
+                    <comment>Empty = disabled. Requests to the admin area from other IPs receive 404. Recovery: bin/magento config:set magesentinel_shield/admin/ip_allowlist ""</comment>
+                </field>
+                <field id="alert_new_ip" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Alert on Admin Login from New IP</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="failed_login_score" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Threat Score per Failed Admin Login</label>
+                </field>
+            </group>
+            <group id="integrity" translate="label" sortOrder="80" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Integrity Monitoring (skimmer / backdoor detection)</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable Hourly Scan</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="scan_schedule" translate="label" type="text" sortOrder="12" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Scan Schedule (cron expression)</label>
+                    <backend_model>ReliantUs\MageSentinelShield\Model\Config\Backend\CronExpression</backend_model>
+                    <comment>Default hourly at minute 17. On large catalogues pick an off-peak time, e.g. "17 3 * * *".</comment>
+                </field>
+                <field id="db_connection" translate="label" type="text" sortOrder="15" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Scan Database Connection</label>
+                    <comment>Optional. Name of a db/connection in app/etc/env.php (e.g. a read replica) used for the scan's read-only queries. Leave empty for the default connection.</comment>
+                </field>
+                <field id="script_domain_allowlist" translate="label" type="textarea" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Allowed External Script Domains</label>
+                    <comment>Comma separated. External scripts from other domains in config/CMS are reported.</comment>
+                </field>
+            </group>
+            <group id="alerts" translate="label" sortOrder="90" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Alerting</label>
+                <field id="email" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Alert Email</label>
+                </field>
+                <field id="webhook_url" translate="label" type="obscure" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Webhook URL (Slack/Teams compatible)</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="campaign_threshold" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Site-wide Campaign Threshold</label>
+                    <comment>Sensitive requests (login/payment/registration/reset) across all IPs within the window that trigger a distributed-attack alert.</comment>
+                </field>
+                <field id="campaign_window" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Campaign Window (seconds)</label>
+                </field>
+            </group>
+            <group id="retention" translate="label" sortOrder="100" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Event Storage &amp; Retention</label>
+                <field id="event_days" translate="label" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep Security Events (days)</label>
+                </field>
+                <field id="max_db_events_per_minute" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Max Events Written to Database per Minute</label>
+                    <validate>validate-zero-or-greater validate-digits</validate>
+                    <comment>Site-wide cap that keeps database writes flat during distributed attacks. Events over the cap still go to var/log/magesentinel.log, and one summary row per minute records how many. 0 = unlimited.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Security state (counters, scores, bans): atomic Redis/Valkey when available, untagged cache otherwise -->
+    <preference for="ReliantUs\MageSentinelShield\Model\State\StateStoreInterface" type="ReliantUs\MageSentinelShield\Model\State\StateStore"/>
+
+    <!-- Request firewall, abuse limits, bans and admin IP fence: runs first for every area's front controller -->
+    <type name="Magento\Framework\App\FrontControllerInterface">
+        <plugin name="magesentinel_shield_request_guard" type="ReliantUs\MageSentinelShield\Plugin\FrontControllerGuard" sortOrder="-100"/>
+    </type>
+
+    <!-- PolyShell-class upload protection -->
+    <type name="Magento\Framework\Api\ImageContentValidatorInterface">
+        <plugin name="magesentinel_shield_image_upload_guard" type="ReliantUs\MageSentinelShield\Plugin\ImageContentValidatorGuard"/>
+    </type>
+    <type name="Magento\Framework\File\Uploader">
+        <plugin name="magesentinel_shield_file_uploader_guard" type="ReliantUs\MageSentinelShield\Plugin\FileUploaderGuard"/>
+    </type>
+
+    <!-- Log-poisoning protection for every Magento logger -->
+    <type name="Magento\Framework\Logger\Monolog">
+        <arguments>
+            <argument name="processors" xsi:type="array">
+                <item name="magesentinel_payload_neutralizer" xsi:type="object">ReliantUs\MageSentinelShield\Logger\Processor\PayloadNeutralizer</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Dedicated security log -->
+    <virtualType name="MageSentinelShieldLogger" type="Magento\Framework\Logger\Monolog">
+        <arguments>
+            <argument name="name" xsi:type="string">magesentinel_shield</argument>
+            <argument name="handlers" xsi:type="array">
+                <item name="magesentinel" xsi:type="object">ReliantUs\MageSentinelShield\Logger\Handler</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="ReliantUs\MageSentinelShield\Model\EventLogger">
+        <arguments>
+            <argument name="logger" xsi:type="object">MageSentinelShieldLogger</argument>
+        </arguments>
+    </type>
+
+    <!-- Lazy-load heavy collaborators in the per-request path -->
+    <type name="ReliantUs\MageSentinelShield\Model\ThreatScore">
+        <arguments>
+            <argument name="alertNotifier" xsi:type="object">ReliantUs\MageSentinelShield\Model\AlertNotifier\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="ReliantUs\MageSentinelShield\Model\Gatekeeper">
+        <arguments>
+            <argument name="alertNotifier" xsi:type="object">ReliantUs\MageSentinelShield\Model\AlertNotifier\Proxy</argument>
+        </arguments>
+    </type>
+
+    <!-- Integrity checks (extend by adding items) -->
+    <type name="ReliantUs\MageSentinelShield\Model\Integrity\Scanner">
+        <arguments>
+            <argument name="checks" xsi:type="array">
+                <item name="media_executables" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\MediaExecutables</item>
+                <item name="pub_entrypoints" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\PubEntrypoints</item>
+                <item name="critical_files" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\CriticalFiles</item>
+                <item name="checkout_static_js" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\CheckoutStaticJs</item>
+                <item name="config_scripts" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\ConfigScripts</item>
+                <item name="cms_active_content" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\CmsActiveContent</item>
+                <item name="admin_users" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\AdminUsers</item>
+                <item name="integrations" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\Integrations</item>
+                <item name="email_templates" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\EmailTemplates</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- CLI -->
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="magesentinel_shield_audit" xsi:type="object">ReliantUs\MageSentinelShield\Console\Command\AuditCommand</item>
+                <item name="magesentinel_shield_scan" xsi:type="object">ReliantUs\MageSentinelShield\Console\Command\ScanCommand</item>
+                <item name="magesentinel_ban" xsi:type="object">ReliantUs\MageSentinelShield\Console\Command\BanCommand</item>
+                <item name="magesentinel_shield_events" xsi:type="object">ReliantUs\MageSentinelShield\Console\Command\EventsCommand</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

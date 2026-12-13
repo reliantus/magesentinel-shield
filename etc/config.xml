@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <magesentinel_shield>
+            <general>
+                <enabled>1</enabled>
+                <!-- block | monitor (monitor = detect + log only, never blocks) -->
+                <mode>block</mode>
+                <!-- Private ranges: a load balancer / reverse proxy inside the network may set the client IP header -->
+                <trusted_proxies>10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7</trusted_proxies>
+                <client_ip_header>X-Forwarded-For</client_ip_header>
+                <ip_allowlist/>
+            </general>
+            <waf>
+                <enabled>1</enabled>
+                <block_score>10</block_score>
+                <max_body_bytes>1048576</max_body_bytes>
+                <!-- Authenticated admin/integration API tokens: head+tail window; 0 = skip body for them -->
+                <trusted_max_body_bytes>65536</trusted_max_body_bytes>
+                <block_version_disclosure>1</block_version_disclosure>
+            </waf>
+            <ratelimit>
+                <enabled>1</enabled>
+                <login_limit>10</login_limit>
+                <login_period>300</login_period>
+                <login_account_limit>10</login_account_limit>
+                <login_account_period>900</login_account_period>
+                <register_limit>5</register_limit>
+                <register_period>3600</register_period>
+                <password_reset_limit>5</password_reset_limit>
+                <password_reset_period>900</password_reset_period>
+                <payment_limit>15</payment_limit>
+                <payment_period>900</payment_period>
+                <payment_cart_limit>10</payment_cart_limit>
+                <payment_cart_period>3600</payment_cart_period>
+                <coupon_limit>10</coupon_limit>
+                <coupon_period>600</coupon_period>
+                <enumeration_limit>10</enumeration_limit>
+                <enumeration_period>600</enumeration_period>
+                <spam_limit>5</spam_limit>
+                <spam_period>600</spam_period>
+                <upload_limit>5</upload_limit>
+                <upload_period>3600</upload_period>
+                <cart_limit>30</cart_limit>
+                <cart_period>600</cart_period>
+                <!-- 0 disables the global per-IP request budget -->
+                <global_limit>0</global_limit>
+                <global_period>60</global_period>
+            </ratelimit>
+            <ban>
+                <enabled>1</enabled>
+                <threshold>50</threshold>
+                <window>900</window>
+                <duration>3600</duration>
+            </ban>
+            <upload>
+                <enabled>1</enabled>
+                <allowed_image_extensions>jpg,jpeg,png,gif,webp</allowed_image_extensions>
+                <reencode_untrusted>1</reencode_untrusted>
+                <max_megapixels>16</max_megapixels>
+            </upload>
+            <headers>
+                <enabled>1</enabled>
+                <hsts>1</hsts>
+                <hsts_max_age>31536000</hsts_max_age>
+                <permissions_policy>camera=(), microphone=(), geolocation=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()</permissions_policy>
+                <referrer_policy>strict-origin-when-cross-origin</referrer_policy>
+            </headers>
+            <admin>
+                <ip_allowlist/>
+                <alert_new_ip>1</alert_new_ip>
+                <failed_login_score>5</failed_login_score>
+            </admin>
+            <integrity>
+                <enabled>1</enabled>
+                <!-- Move off-peak on large catalogues, e.g. "17 3 * * *" -->
+                <scan_schedule>17 * * * *</scan_schedule>
+                <!-- Optional db/connection name from env.php (read replica) for the scan's reads -->
+                <db_connection/>
+                <script_domain_allowlist>js.braintreegateway.com,assets.braintreegateway.com,www.paypal.com,www.paypalobjects.com,www.google.com,www.gstatic.com,www.googletagmanager.com,www.google-analytics.com,www.recaptcha.net</script_domain_allowlist>
+            </integrity>
+            <alerts>
+                <email/>
+                <webhook_url/>
+                <campaign_threshold>200</campaign_threshold>
+                <campaign_window>300</campaign_window>
+            </alerts>
+            <retention>
+                <event_days>30</event_days>
+                <!-- Site-wide DB insert cap; overflow goes to var/log/magesentinel.log. 0 = unlimited -->
+                <max_db_events_per_minute>300</max_db_events_per_minute>
+            </retention>
+        </magesentinel_shield>
+    </default>
+</config>
