@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-13
+
+### Fixed
+- WAF bypass: `RequestInspector` kept only a head slice and a tail slice of a request body larger than
+  the configured `waf/max_body_bytes`, leaving the middle entirely unscanned. A payload positioned in
+  that gap bypassed every signature rule while the same payload at the start or end was still caught -
+  reachable over the REST API, which (unlike GraphQL) has no tight body-size ceiling of its own. Oversized
+  bodies are now split into overlapping, max-sized chunks covering the whole body, so no byte goes unscanned.
+
 ## [1.0.6] - 2026-12-13
 
 ### Fixed
