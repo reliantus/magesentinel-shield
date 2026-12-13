@@ -140,4 +140,29 @@ class EndpointClassifierTest extends TestCase
         $result = (new EndpointClassifier())->classify($this->request('GET', '/default/magesentinel/order/access/?t=abc'), 'frontend', '');
         $this->assertSame(1, $result['buckets']['order_lookup']);
     }
+
+    public function testSchemaIntrospectionIsFlagged(): void
+    {
+        $body = json_encode(['query' => '{ __schema { types { name } } }']);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertSame(2, $result['signals']['GQL-003']);
+    }
+
+    /**
+     * __type(name: "X") introspects one type at a time instead of walking the whole schema with
+     * __schema, but it is just as effective for reconnaissance and was previously undetected.
+     */
+    public function testPerTypeIntrospectionIsFlagged(): void
+    {
+        $body = json_encode(['query' => '{ __type(name: "Customer") { name fields { name } } }']);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertSame(2, $result['signals']['GQL-003']);
+    }
+
+    public function testTypenameMetaFieldIsNotFlaggedAsIntrospection(): void
+    {
+        $body = json_encode(['query' => '{ products(search: "bag") { items { __typename sku } } }']);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertArrayNotHasKey('GQL-003', $result['signals']);
+    }
 }

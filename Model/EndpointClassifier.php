@@ -179,7 +179,10 @@ class EndpointClassifier
                     $result['order'] = $this->extractOrderNumber($query, $operation['variables'] ?? null);
                 }
             }
-            if (str_contains($query, '__schema')) {
+            // __schema walks the whole schema; __type(name: "X") targets one type at a time instead,
+            // which is just as effective for reconnaissance and is missed by a "__schema"-only check.
+            // \b__type\b (not \b__type) so the ubiquitous, benign __typename meta-field never matches.
+            if (str_contains($query, '__schema') || preg_match('/\b__type\b/', $query)) {
                 $result['signals']['GQL-003'] = 2; // schema introspection = reconnaissance
             }
         }
