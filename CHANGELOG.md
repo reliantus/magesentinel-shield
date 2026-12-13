@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
+### Fixed
+- Fatal error ("Call to undefined method ... getRequest()") on storefront pages served by controllers that do not
+  extend `Magento\Framework\App\Action\Action`. The guest order lookup reCAPTCHA observer called `getRequest()`
+  on the controller for every `controller_action_predispatch` event; it now uses the event's request. This broke
+  the emailed secure link (`magesentinel/order/access`), which returned HTTP 500.
+
 ## [1.0.1] - 2026-12-12
 
 ### Added
