@@ -127,9 +127,31 @@ class RequestInspectorTest extends TestCase
         $body = 'HEAD' . str_repeat('a', 200000) . '{{var this.getTemplateFilter()}}';
         $surfaces = $this->inspector->collectSurfaces($this->postRequest($body), 65536);
         $bodies = array_values(array_filter($surfaces, fn ($s) => $s[0] === S::SURFACE_BODY));
-        $this->assertLessThanOrEqual(65537, strlen($bodies[0][1]));
+        $this->assertNotEmpty($bodies);
+        $this->assertLessThanOrEqual(65536, strlen($bodies[0][1]));
         $this->assertStringStartsWith('HEAD', $bodies[0][1]);
         $this->assertTrue($this->inspector->inspectSurfaces($surfaces)->getScore() >= 10, 'payload padded past the window is still caught');
+    }
+
+    /**
+     * Live-confirmed bypass: a head+tail-only split (no middle coverage) leaves a gap for any body
+     * bigger than the window. A payload placed inside that gap - not at the very start or very end -
+     * was invisible to every signature while the same payload at the head was still caught.
+     */
+    public function testPayloadInTheMiddleOfAnOversizedBodyIsStillCaught(): void
+    {
+        $max = 65536;
+        $marker = ' UNION SELECT information_schema ';
+        // Old behaviour: head = first $max/2 bytes, tail = last $max/2 bytes. Put the marker just
+        // past the head window and well before the tail window begins.
+        $half = intdiv($max, 2);
+        $body = str_repeat('a', $half + 100) . $marker . str_repeat('b', $half + 100);
+
+        $surfaces = $this->inspector->collectSurfaces($this->postRequest($body), $max);
+        $this->assertTrue(
+            $this->inspector->inspectSurfaces($surfaces)->hasMatches(),
+            'a payload placed between the head and tail windows must still be caught'
+        );
     }
 
     private function postRequest(string $body): \Magento\Framework\App\Request\Http

@@ -91,7 +91,9 @@ class RequestInspector
         } elseif (!in_array(strtoupper((string)$request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true)) {
             $contentType = strtolower((string)$request->getHeader('Content-Type'));
             if ($maxBodyBytes > 0 && !str_contains($contentType, 'multipart/form-data')) {
-                $surfaces[] = [SignatureLibrary::SURFACE_BODY, $this->boundedBody((string)$request->getContent(), $maxBodyBytes)];
+                foreach ($this->boundedBodyChunks((string)$request->getContent(), $maxBodyBytes) as $chunk) {
+                    $surfaces[] = [SignatureLibrary::SURFACE_BODY, $chunk];
+                }
             }
         }
 
@@ -106,19 +108,43 @@ class RequestInspector
         return $surfaces;
     }
 
+    /** Consecutive chunks overlap by this much so a signature cannot hide spanning a chunk boundary. */
+    private const CHUNK_OVERLAP = 4096;
+
+    /** Hard ceiling on chunk count: bounds worst-case work even with a very small $max against a huge body. */
+    private const MAX_CHUNKS = 64;
+
     /**
-     * Inspect head and tail of oversized bodies so payloads cannot simply be padded past the limit.
+     * Splits an oversized body into overlapping, $max-sized windows covering the whole body (up to
+     * MAX_CHUNKS), instead of a single head+tail split with an unscanned gap in between - a gap that,
+     * for any body larger than $max, a payload could simply be positioned inside of, bypassing every
+     * signature while a legitimate (pre-fix: head-only or head+tail) prefix/suffix still looked clean.
+     *
+     * @return string[]
      */
-    private function boundedBody(string $body, int $max): string
+    private function boundedBodyChunks(string $body, int $max): array
     {
-        if ($max <= 0) {
-            return '';
+        if ($max <= 0 || $body === '') {
+            return [];
         }
-        if (strlen($body) <= $max) {
-            return $body;
+        $len = strlen($body);
+        if ($len <= $max) {
+            return [$body];
         }
-        $half = intdiv($max, 2);
-        return substr($body, 0, $half) . "\n" . substr($body, -$half);
+        $overlap = min(self::CHUNK_OVERLAP, intdiv($max, 4));
+        $stride = max(1, $max - $overlap);
+        $chunks = [];
+        for ($offset = 0; $offset < $len; $offset += $stride) {
+            $chunks[] = substr($body, $offset, $max);
+            if ($offset + $max >= $len || count($chunks) >= self::MAX_CHUNKS) {
+                break;
+            }
+        }
+        $tail = substr($body, -$max);
+        if (end($chunks) !== $tail) {
+            $chunks[] = $tail;
+        }
+        return $chunks;
     }
 
     private function flatten(array $data, string $prefix = '', int $depth = 0): string
