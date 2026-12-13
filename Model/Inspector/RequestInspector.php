@@ -86,14 +86,21 @@ class RequestInspector
         $surfaces[] = [SignatureLibrary::SURFACE_QUERY, (string)$request->getServer('QUERY_STRING')];
 
         $post = $this->toArray($request->getPost());
+        // Match the media type itself, never a substring of the header: "application/json; x=multipart/form-data"
+        // is JSON to the application but contained the text that used to switch body inspection off.
+        $mediaType = strtolower(trim(explode(';', (string)$request->getHeader('Content-Type'))[0]));
+        $isMultipart = $mediaType === 'multipart/form-data';
+        $isForm = $mediaType === 'application/x-www-form-urlencoded';
+        $inspectBody = $maxBodyBytes > 0 && !$isMultipart
+            && !in_array(strtoupper((string)$request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true);
         if ($post) {
             $surfaces[] = [SignatureLibrary::SURFACE_POST, $this->flatten($post)];
-        } elseif (!in_array(strtoupper((string)$request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true)) {
-            $contentType = strtolower((string)$request->getHeader('Content-Type'));
-            if ($maxBodyBytes > 0 && !str_contains($contentType, 'multipart/form-data')) {
-                foreach ($this->boundedBodyChunks((string)$request->getContent(), $maxBodyBytes) as $chunk) {
-                    $surfaces[] = [SignatureLibrary::SURFACE_BODY, $chunk];
-                }
+        }
+        // PHP rewrites spaces and dots in form field NAMES to '_' (breaking \b / \s keyword rules), so a
+        // payload carried in a field name only survives intact in the raw body. Scan it as well as $_POST.
+        if ($inspectBody && (!$post || $isForm)) {
+            foreach ($this->boundedBodyChunks((string)$request->getContent(), $maxBodyBytes) as $chunk) {
+                $surfaces[] = [SignatureLibrary::SURFACE_BODY, $isForm ? str_replace('+', ' ', $chunk) : $chunk];
             }
         }
 

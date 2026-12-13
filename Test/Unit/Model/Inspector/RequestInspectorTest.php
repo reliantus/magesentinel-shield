@@ -174,15 +174,74 @@ class RequestInspectorTest extends TestCase
         );
     }
 
-    private function postRequest(string $body): \Magento\Framework\App\Request\Http
+    /**
+     * Live-confirmed bypass: any Content-Type merely CONTAINING "multipart/form-data" (e.g. as a parameter of an
+     * application/json header) switched raw-body inspection off, while GraphQL still parsed the body as JSON.
+     */
+    #[DataProvider('jsonContentTypeProvider')]
+    public function testBodyIsInspectedUnlessTheMediaTypeIsReallyMultipart(string $contentType): void
+    {
+        $surfaces = $this->inspector->collectSurfaces($this->postRequest('{"x":"{{block class=\\"a\\"}}"}', $contentType), 65536);
+        $this->assertContains(S::SURFACE_BODY, array_column($surfaces, 0));
+        $this->assertTrue($this->inspector->inspectSurfaces($surfaces)->hasMatches());
+    }
+
+    public static function jsonContentTypeProvider(): array
+    {
+        return [
+            'param named like multipart' => ['application/json; x=multipart/form-data'],
+            'boundary param' => ['application/json; charset=utf-8; boundary=multipart/form-data'],
+            'multipart in a later param, mixed case' => ['application/json;X=Multipart/Form-Data'],
+            'not multipart at all' => ['text/plain; note=multipart/form-data'],
+        ];
+    }
+
+    public function testRealMultipartBodyIsStillSkipped(): void
+    {
+        foreach (['multipart/form-data; boundary=----x', 'MULTIPART/FORM-DATA;boundary=x', ' multipart/form-data '] as $contentType) {
+            $surfaces = $this->inspector->collectSurfaces($this->postRequest('binary upload bytes', $contentType), 65536);
+            $this->assertNotContains(S::SURFACE_BODY, array_column($surfaces, 0), $contentType);
+        }
+    }
+
+    /**
+     * PHP turns spaces and dots in form field names into '_', so "{{block class=x}}=1" reaches $_POST as
+     * "{{block_class"; \b after "block" never matches. Only the raw body still has the real name.
+     */
+    #[DataProvider('mangledKeyProvider')]
+    public function testPayloadInAFormFieldNameIsCaughtInTheRawBody(string $rawBody, array $mangledPost, string $expectedRule): void
+    {
+        $request = $this->postRequest($rawBody, 'application/x-www-form-urlencoded; charset=UTF-8', $mangledPost);
+        $ids = array_column($this->inspector->inspect($request, 65536)->getMatches(), 'id');
+        $this->assertContains($expectedRule, $ids, 'Matched: ' . implode(',', $ids));
+    }
+
+    public static function mangledKeyProvider(): array
+    {
+        return [
+            'template directive as field name' => ['%7B%7Bblock+class%3D%22a%22%7D%7D=1', ['{{block_class="a"}}' => '1'], 'TPL-001'],
+            'php tag as field name' => ['%3C%3Fphp+system%28%24_GET%5Bc%5D%29%3B%3F%3E=1', ['<?php_system($_GET' => ['c]);?>' => '1']], 'PHP-001'],
+            'sql keywords as field name, + as space' => ['1+UNION+SELECT+password+FROM+admin_user--+=1', ['1_UNION_SELECT_password_FROM_admin_user--_' => '1'], 'SQL-001'],
+        ];
+    }
+
+    public function testBenignFormPostDoesNotMatchInTheRawBody(): void
+    {
+        $body = 'login%5Busername%5D=jane%40example.com&login%5Bpassword%5D=P%40ss%7Bword%7D1%21&q=audio+system+%28black%29';
+        $post = ['login' => ['username' => 'jane@example.com', 'password' => 'P@ss{word}1!'], 'q' => 'audio system (black)'];
+        $request = $this->postRequest($body, 'application/x-www-form-urlencoded', $post);
+        $this->assertFalse($this->inspector->inspect($request, 65536)->hasMatches());
+    }
+
+    private function postRequest(string $body, string $contentType = 'application/json', array $post = []): \Magento\Framework\App\Request\Http
     {
         $server = ['QUERY_STRING' => '', 'HTTP_USER_AGENT' => 'Integration/1.0', 'HTTP_COOKIE' => ''];
         $request = $this->createStub(\Magento\Framework\App\Request\Http::class);
         $request->method('getRequestUri')->willReturn('/rest/V1/products');
         $request->method('getServer')->willReturnCallback(fn ($key = null) => $key === null ? $server : ($server[$key] ?? null));
-        $request->method('getPost')->willReturn([]);
+        $request->method('getPost')->willReturn($post);
         $request->method('getMethod')->willReturn('POST');
-        $request->method('getHeader')->willReturn('application/json');
+        $request->method('getHeader')->willReturnCallback(fn ($name) => $name === 'Content-Type' ? $contentType : null);
         $request->method('getContent')->willReturn($body);
         return $request;
     }

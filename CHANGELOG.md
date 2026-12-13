@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- Body-inspection bypass: raw request bodies were skipped whenever the Content-Type header merely *contained*
+  the text `multipart/form-data`, so `application/json; x=multipart/form-data` switched off every body
+  signature while GraphQL still parsed the body as JSON. The media type itself is now compared.
+- Payloads in form field *names* escaped every keyword rule: PHP rewrites spaces and dots in field names to
+  `_` before the request reaches `$_POST`, so `<?php system(`, `{{block class=...}}` and `UNION SELECT` used as a
+  field name no longer matched. The raw body of urlencoded posts is now scanned alongside `$_POST`.
+
 ## [1.0.13] - 2026-12-13
 
 ### Fixed
