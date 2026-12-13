@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.15] - 2026-12-13
+
+### Fixed
+- Per-account login throttling (the defence against IP-rotating credential stuffing) was skipped for most
+  GraphQL login spellings: a GraphQL block string, a variable with any name other than `$email`/`$username`,
+  `variables` sent as a JSON string, a value supplied by a variable default, a `\u` escape in the literal, or an
+  email over 254 characters all produced no account key, while Magento resolved them to the same customer.
+  The argument is now resolved from literals, block strings, variables (by name, from the JSON-string form,
+  and from declared defaults), with an email-shaped-value fallback. The same resolution now feeds the cart and
+  guest-order keys.
+- Account keys are folded for case, accents and padding (`jane@`, `JANE@`, `jané@` share one counter), since
+  the database collation Magento runs on can resolve those spellings to a single customer.
+
 ## [1.0.14] - 2026-12-13
 
 ### Fixed

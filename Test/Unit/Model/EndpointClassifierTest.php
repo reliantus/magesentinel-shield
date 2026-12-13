@@ -5,6 +5,7 @@ namespace ReliantUs\MageSentinelShield\Test\Unit\Model;
 
 use ReliantUs\MageSentinelShield\Model\EndpointClassifier;
 use Magento\Framework\App\Request\Http as HttpRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class EndpointClassifierTest extends TestCase
@@ -27,6 +28,66 @@ class EndpointClassifierTest extends TestCase
         $this->assertSame(2, $result['buckets']['login']);
         $this->assertSame(10, $result['signals']['GQL-001']);
         $this->assertSame('v@x.io', $result['account']);
+    }
+
+    /**
+     * Live-confirmed gap: only `email: "literal"` and variables literally named email/username produced an
+     * account key. Any other spelling of the same login dropped the key, so the per-account throttle (the
+     * defence against IP-rotating credential stuffing) never ran while Magento still resolved the same account.
+     */
+    #[DataProvider('equivalentLoginProvider')]
+    public function testEveryEquivalentLoginSpellingSharesOneAccountKey(string $query, mixed $variables): void
+    {
+        $payload = ['query' => $query] + ($variables === null ? [] : ['variables' => $variables]);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', json_encode($payload));
+        $this->assertSame(1, $result['buckets']['login']);
+        $this->assertSame('jane@example.com', $result['account']);
+    }
+
+    public static function equivalentLoginProvider(): array
+    {
+        $call = 'generateCustomerToken(email: %s, password: "x") { token }';
+        return [
+            'inline literal' => ['mutation { ' . sprintf($call, '"jane@example.com"') . ' }', null],
+            'block string' => ['mutation { ' . sprintf($call, '"""jane@example.com"""') . ' }', null],
+            'unicode escape' => ['mutation { ' . sprintf($call, '"j\\u0061ne@example.com"') . ' }', null],
+            'upper case' => ['mutation { ' . sprintf($call, '"JANE@Example.COM"') . ' }', null],
+            'variable named email' => ['mutation($email: String!) { ' . sprintf($call, '$email') . ' }', ['email' => 'jane@example.com']],
+            'variable renamed $e' => ['mutation($e: String!) { ' . sprintf($call, '$e') . ' }', ['e' => 'jane@example.com']],
+            'variable renamed $user' => ['mutation($user: String!) { ' . sprintf($call, '$user') . ' }', ['user' => 'jane@example.com']],
+            'variables sent as a JSON string' => ['mutation($e: String!) { ' . sprintf($call, '$e') . ' }', '{"e":"jane@example.com"}'],
+            'declared default value' => ['mutation($e: String = "jane@example.com") { ' . sprintf($call, '$e') . ' }', null],
+            'declared block-string default' => ['mutation($e: String = """jane@example.com""") { ' . sprintf($call, '$e') . ' }', null],
+            'unrelated variable listed first' => ['mutation($p: String!, $e: String!) { generateCustomerToken(email: $e, password: $p) { token } }', ['p' => 'secret', 'e' => 'jane@example.com']],
+            'whitespace and newline around colon' => ["mutation { generateCustomerToken(email\n :\n \"jane@example.com\", password: \"x\") { token } }", null],
+            'accented spelling' => ['mutation { ' . sprintf($call, '"jan\u00e9@example.com"') . ' }', null],
+            'decomposed accent spelling' => ['mutation { ' . sprintf($call, "\"jane\u{0301}@example.com\"") . ' }', null],
+            'padded with non-breaking space' => ['mutation { ' . sprintf($call, "\"\u{00A0}jane@example.com\u{00A0}\"") . ' }', null],
+        ];
+    }
+
+    public function testAnOverlongEmailIsTruncatedNotDropped(): void
+    {
+        $body = json_encode(['query' => 'mutation { generateCustomerToken(email: "' . str_repeat('a', 400) . '@x.io", password: "x") { token } }']);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertNotNull($result['account']);
+    }
+
+    public function testCartAndOrderKeysSurviveRenamedVariablesToo(): void
+    {
+        $cart = json_encode([
+            'query' => 'mutation($c: String!) { setPaymentMethodOnCart(input: {cart_id: $c, payment_method: {code: "x"}}) { cart { id } } }',
+            'variables' => ['c' => 'AbCdEf0123456789'],
+        ]);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $cart);
+        $this->assertSame('AbCdEf0123456789', $result['cart']);
+
+        $order = json_encode([
+            'query' => 'query($n: String!) { guestOrder(input: {number: $n, email: "a@b.io", postcode: "1"}) { number } }',
+            'variables' => ['n' => '000000123'],
+        ]);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $order);
+        $this->assertSame('000000123', $result['order']);
     }
 
     public function testNamedOperationIsNotDoubleCounted(): void

@@ -131,7 +131,7 @@ class EndpointClassifier
         }
 
         if ($result['account'] !== null) {
-            $result['account'] = strtolower(trim($result['account']));
+            $result['account'] = $this->normalizeAccount($result['account']);
         }
         $result['order'] = $this->normalizeOrderNumber($result['order']);
         return $result;
@@ -193,7 +193,7 @@ class EndpointClassifier
             }
         }
         if ($result['account'] !== null) {
-            $result['account'] = strtolower(trim($result['account']));
+            $result['account'] = $this->normalizeAccount($result['account']);
         }
         $result['order'] = $this->normalizeOrderNumber($result['order']);
         return $result;
@@ -201,17 +201,92 @@ class EndpointClassifier
 
     private function extractEmail(string $query, mixed $variables): ?string
     {
+        $variables = $this->variablesArray($variables);
+        $fromQuery = $this->resolveArgument($query, $variables, 'email', 254);
+        if ($fromQuery !== null) {
+            return $fromQuery;
+        }
+        foreach (['email', 'username'] as $key) {
+            if (is_string($variables[$key] ?? null)) {
+                return $variables[$key];
+            }
+        }
+        // The variable may carry any name ($e, $user, ...): fall back to the first email-shaped value.
+        return $this->findEmailShapedValue($variables, 0);
+    }
+
+    /**
+     * Accounts are keyed case-, accent- and whitespace-insensitively: the database collation Magento runs on
+     * resolves "jane@" and "jané@" (and "JANE@") to the same customer, so every spelling must share one counter.
+     */
+    private function normalizeAccount(string $account): string
+    {
+        $account = mb_strtolower(preg_replace('/^[\s\x{00A0}\x{200B}\x{FEFF}]+|[\s\x{00A0}\x{200B}\x{FEFF}]+$/u', '', $account) ?? $account, 'UTF-8');
+        if (class_exists(\Normalizer::class)) {
+            $decomposed = \Normalizer::normalize($account, \Normalizer::FORM_KD);
+            if (is_string($decomposed)) {
+                $account = preg_replace('/\p{Mn}+/u', '', $decomposed) ?? $account;
+            }
+        }
+        return $account;
+    }
+
+    /** @return array<mixed> */
+    private function variablesArray(mixed $variables): array
+    {
         if (is_string($variables)) {
             $variables = json_decode($variables, true);
         }
-        if (is_array($variables)) {
-            foreach (['email', 'username'] as $key) {
-                if (is_string($variables[$key] ?? null)) {
-                    return $variables[$key];
-                }
+        return is_array($variables) ? $variables : [];
+    }
+
+    private function findEmailShapedValue(array $data, int $depth): ?string
+    {
+        if ($depth > 3) {
+            return null;
+        }
+        foreach ($data as $value) {
+            if (is_string($value) && preg_match('/^[^@\s]{1,64}@[^@\s]{1,190}$/', $value) === 1) {
+                return $value;
+            }
+            if (is_array($value) && ($found = $this->findEmailShapedValue($value, $depth + 1)) !== null) {
+                return $found;
             }
         }
-        return preg_match('/\bemail\s*:\s*"([^"]{1,254})"/', $query, $m) ? $m[1] : null;
+        return null;
+    }
+
+    /**
+     * Value of a GraphQL argument, however it is spelled: "literal", """block string""", or $variable (looked
+     * up in the variables, then in the variable's declared default). Matching only `arg: "literal"` let a
+     * renamed variable, a block string or a JSON-string variables payload drop the key entirely.
+     *
+     * @param array<mixed> $variables
+     */
+    private function resolveArgument(string $query, array $variables, string $argument, int $max): ?string
+    {
+        $string = '"""(.*?)"""|"((?:[^"\\\\]|\\\\.)*)"';
+        if (preg_match('/(?<![\w$])' . $argument . '\s*:\s*(?:' . $string . '|\$([_A-Za-z]\w*))/s', $query, $m, PREG_UNMATCHED_AS_NULL) !== 1) {
+            return null;
+        }
+        $value = $m[1] ?? $this->unescapeLiteral($m[2]);
+        if ($value === null && ($m[3] ?? null) !== null) {
+            $name = $m[3];
+            $value = is_string($variables[$name] ?? null) ? $variables[$name] : null;
+            if ($value === null && preg_match('/\$' . $name . '\s*:\s*[^=)\s,]+\s*=\s*(?:' . $string . ')/s', $query, $d, PREG_UNMATCHED_AS_NULL) === 1) {
+                $value = $d[1] ?? $this->unescapeLiteral($d[2]);
+            }
+        }
+        return $value === null || $value === '' ? null : substr($value, 0, $max);
+    }
+
+    private function unescapeLiteral(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $decoded = json_decode('"' . $raw . '"');
+        return is_string($decoded) ? $decoded : $raw;
     }
 
     /** Order numbers are compared case- and whitespace-insensitively so variants share one counter. */
@@ -223,35 +298,31 @@ class EndpointClassifier
 
     private function extractOrderNumber(string $query, mixed $variables): ?string
     {
-        if (is_string($variables)) {
-            $variables = json_decode($variables, true);
+        $variables = $this->variablesArray($variables);
+        $fromQuery = $this->resolveArgument($query, $variables, 'number', 64);
+        if ($fromQuery !== null) {
+            return $fromQuery;
         }
-        if (is_array($variables)) {
-            if (is_string($variables['number'] ?? null)) {
-                return $variables['number'];
-            }
-            if (is_array($variables['input'] ?? null) && is_string($variables['input']['number'] ?? null)) {
-                return $variables['input']['number'];
-            }
+        if (is_string($variables['number'] ?? null)) {
+            return $variables['number'];
         }
-        return preg_match('/\bnumber\s*:\s*"([^"]{1,64})"/', $query, $m) ? $m[1] : null;
+        return is_array($variables['input'] ?? null) && is_string($variables['input']['number'] ?? null)
+            ? $variables['input']['number'] : null;
     }
 
     private function extractCartId(string $query, mixed $variables): ?string
     {
-        if (is_string($variables)) {
-            $variables = json_decode($variables, true);
+        $variables = $this->variablesArray($variables);
+        $fromQuery = $this->resolveArgument($query, $variables, 'cart_id', 64);
+        if ($fromQuery !== null) {
+            return $fromQuery;
         }
-        if (is_array($variables)) {
-            foreach (['cartId', 'cart_id'] as $key) {
-                if (is_string($variables[$key] ?? null)) {
-                    return $variables[$key];
-                }
-            }
-            if (is_array($variables['input'] ?? null) && is_string($variables['input']['cart_id'] ?? null)) {
-                return $variables['input']['cart_id'];
+        foreach (['cartId', 'cart_id'] as $key) {
+            if (is_string($variables[$key] ?? null)) {
+                return $variables[$key];
             }
         }
-        return preg_match('/\bcart_id\s*:\s*"([^"]{1,64})"/', $query, $m) ? $m[1] : null;
+        return is_array($variables['input'] ?? null) && is_string($variables['input']['cart_id'] ?? null)
+            ? $variables['input']['cart_id'] : null;
     }
 }
