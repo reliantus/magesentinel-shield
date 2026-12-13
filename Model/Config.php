@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ReliantUs\MageSentinelShield\Model;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 
 /**
@@ -13,6 +14,8 @@ class Config
 {
     public const MODE_BLOCK = 'block';
     public const MODE_MONITOR = 'monitor';
+    public const GUEST_ORDER_DEFAULT = 'default';
+    public const GUEST_ORDER_EMAIL_LINK = 'email_link';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig,
@@ -220,6 +223,19 @@ class Config
         return max(60, $this->int('alerts/campaign_window', 300));
     }
 
+    /** True when guest order lookups send an emailed link instead of showing the order immediately. */
+    public function isGuestOrderEmailLinkEnabled(): bool
+    {
+        return $this->storeValue('guest_orders/access_mode') === self::GUEST_ORDER_EMAIL_LINK;
+    }
+
+    /** Lifetime of the emailed guest order link, in minutes (5 to 1440). */
+    public function getGuestOrderLinkMinutes(): int
+    {
+        $minutes = $this->storeValue('guest_orders/link_minutes');
+        return min(1440, max(5, is_numeric($minutes) ? (int)$minutes : 30));
+    }
+
     /** Site-wide cap on security events written to the database per minute. 0 = unlimited. */
     public function getMaxDbEventsPerMinute(): int
     {
@@ -229,6 +245,12 @@ class Config
     public function getEventRetentionDays(): int
     {
         return max(1, $this->int('retention/event_days', 30));
+    }
+
+    /** Settings that can differ per website/store view (everything else is global). */
+    private function storeValue(string $path): string
+    {
+        return trim((string)$this->scopeConfig->getValue('magesentinel_shield/' . $path, ScopeInterface::SCOPE_STORE));
     }
 
     private function value(string $path): string

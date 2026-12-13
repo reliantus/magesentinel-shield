@@ -43,10 +43,20 @@
                 <upload_period>3600</upload_period>
                 <cart_limit>30</cart_limit>
                 <cart_period>600</cart_period>
+                <!-- Guest order lookup (Orders and Returns / GraphQL guestOrder): per IP, and per order number across all IPs -->
+                <order_lookup_limit>10</order_lookup_limit>
+                <order_lookup_period>600</order_lookup_period>
+                <order_lookup_order_limit>5</order_lookup_order_limit>
+                <order_lookup_order_period>3600</order_lookup_order_period>
                 <!-- 0 disables the global per-IP request budget -->
                 <global_limit>0</global_limit>
                 <global_period>60</global_period>
             </ratelimit>
+            <guest_orders>
+                <!-- default | email_link -->
+                <access_mode>default</access_mode>
+                <link_minutes>30</link_minutes>
+            </guest_orders>
             <ban>
                 <enabled>1</enabled>
                 <threshold>50</threshold>

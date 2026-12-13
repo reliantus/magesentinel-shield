@@ -72,4 +72,72 @@ class EndpointClassifierTest extends TestCase
         $this->assertSame(1, $result['buckets']['login']);
         $this->assertSame('a@b.com', $result['account']);
     }
+
+    public function testStorefrontGuestOrderLookupTracksOrderNumber(): void
+    {
+        $result = (new EndpointClassifier())->classify(
+            $this->request('POST', '/default/sales/guest/view/', [
+                'oar_order_id' => ' 000000123 ', 'oar_billing_lastname' => 'Smith', 'oar_type' => 'zip', 'oar_zip' => '2000',
+            ]),
+            'frontend',
+            ''
+        );
+        $this->assertSame(1, $result['buckets']['order_lookup']);
+        $this->assertSame('000000123', $result['order']);
+    }
+
+    public function testEveryGuestOrderPageAcceptingPostIsCovered(): void
+    {
+        foreach (['printInvoice', 'printShipment', 'printCreditmemo', 'invoice', 'shipment', 'creditmemo', 'reorder', 'print'] as $page) {
+            $result = (new EndpointClassifier())->classify(
+                $this->request('POST', '/sales/guest/' . $page . '/', ['oar_order_id' => '5']),
+                'frontend',
+                ''
+            );
+            $this->assertSame(1, $result['buckets']['order_lookup'] ?? 0, $page);
+        }
+    }
+
+    public function testGuestOrderFormPageViewIsNotCounted(): void
+    {
+        $result = (new EndpointClassifier())->classify($this->request('GET', '/sales/guest/form/'), 'frontend', '');
+        $this->assertArrayNotHasKey('order_lookup', $result['buckets']);
+    }
+
+    public function testGraphQlGuestOrderWithVariables(): void
+    {
+        $body = json_encode([
+            'query' => 'query guestOrder($input: GuestOrderInformationInput!) { guestOrder(input: $input) { number } }',
+            'variables' => ['input' => ['number' => '000000456', 'email' => 'a@b.c', 'lastname' => 'Doe']],
+        ]);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertSame(1, $result['buckets']['order_lookup']);
+        $this->assertSame('000000456', $result['order']);
+        $this->assertArrayNotHasKey('GQL-001', $result['signals']);
+    }
+
+    public function testGraphQlGuestOrderAliasBatchingIsFlagged(): void
+    {
+        $lookups = '';
+        foreach (range(1, 50) as $i) {
+            $lookups .= sprintf('a%d: guestOrder(input: {number: "%09d", email: "a@b.c", lastname: "Doe"}) { number } ', $i, $i);
+        }
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', json_encode(['query' => '{ ' . $lookups . '}']));
+        $this->assertSame(50, $result['buckets']['order_lookup']);
+        $this->assertSame(10, $result['signals']['GQL-001'], 'batched lookups are blocked outright');
+    }
+
+    public function testGraphQlGuestOrderByTokenIsBucketedWithoutOrderNumber(): void
+    {
+        $body = json_encode(['query' => '{ guestOrderByToken(input: {token: "abc"}) { number } }']);
+        $result = (new EndpointClassifier())->classify($this->request('POST', '/graphql'), 'graphql', $body);
+        $this->assertSame(1, $result['buckets']['order_lookup']);
+        $this->assertNull($result['order']);
+    }
+
+    public function testEmailedAccessLinkCountsTowardsTheLookupLimit(): void
+    {
+        $result = (new EndpointClassifier())->classify($this->request('GET', '/default/magesentinel/order/access/?t=abc'), 'frontend', '');
+        $this->assertSame(1, $result['buckets']['order_lookup']);
+    }
 }

@@ -37,7 +37,12 @@
         "magento/module-backend": "*",
         "magento/module-config": "*",
         "magento/module-cron": "*",
+        "magento/module-customer": "*",
         "magento/module-email": "*",
+        "magento/module-re-captcha-admin-ui": "*",
+        "magento/module-re-captcha-frontend-ui": "*",
+        "magento/module-re-captcha-ui": "*",
+        "magento/module-sales": "*",
         "magento/module-store": "*",
         "magento/module-user": "*"
     },

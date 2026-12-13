@@ -39,7 +39,7 @@ slowly so no single request looks bad. Shield is designed for those patterns:
 | **Request firewall** | Template-directive injection (StyleSmuggler, CosmicSting and TrojanOrders-style chains), PHP and log poisoning, XXE, path traversal and stream wrappers, PHP object injection, SQL injection, skimmer XSS and SVG loaders, command injection, out-of-band callback domains, scanners and recon probes. Covers storefront, REST, SOAP and GraphQL. |
 | **Upload guard** | PolyShell-class uploads (CVE-2026-48356): image-only extensions matched to the real file type, double and executable extensions, embedded-code scan, and **re-encoding** of guest and customer images so nothing can hide in them. Rejects anything it cannot verify. |
 | **Log-poisoning protection** | Strips `<?` and `{{` from every Magento log entry, breaking "write a payload to a log, render it later" chains. |
-| **Rate limits** | Credential stuffing (per IP **and per account**), card testing (per IP **and per cart**), coupon guessing, account enumeration, registration, password-reset and contact spam, upload abuse, and GraphQL alias batching (many login attempts in one request). |
+| **Rate limits** | Credential stuffing (per IP **and per account**), card testing (per IP **and per cart**), coupon guessing, account enumeration, registration, password-reset and contact spam, upload abuse, **guest order lookup brute force** (per IP and per order number), and GraphQL alias batching (many login or order lookups in one request). |
 | **Campaign alerts** | Alerts when login, payment, registration, password-reset or coupon traffic spikes across the whole site. |
 | **Threat score and auto-ban** | Scores each IP across requests and applies a time-limited ban at the threshold. |
 | **Admin protection** | Optional IP allowlist (everyone else gets a 404), alerts on admin login from a new IP, scoring of failed logins, and an alert when an admin user is created. |
@@ -52,7 +52,8 @@ slowly so no single request looks bad. Shield is designed for those patterns:
 
 - Adobe Commerce or Magento Open Source **2.4.7 or later**. Tested on 2.4.9; 2.4.7 and 2.4.8 are expected to work.
 - PHP 8.3, 8.4 or 8.5.
-- Recommended: `ext-gd` (image re-encoding), `ext-intl` (Unicode normalisation), and Redis or Valkey for the cache.
+- Magento's reCAPTCHA modules (`Magento_ReCaptchaUi`, `Magento_ReCaptchaAdminUi`, `Magento_ReCaptchaFrontendUi`), which ship with 2.4.7+ and must stay enabled.
+- Recommended: `ext-gd` (image re-encoding), `ext-intl` (Unicode normalisation), PHP-FPM, and Redis or Valkey for the cache.
 
 ## Installation
 
@@ -102,6 +103,60 @@ trusted. If in doubt, run a [MageSentinel scan](https://magesentinel.reliantus.d
 | `magesentinel:scan [--baseline] [--no-alert]` | Integrity scan |
 | `magesentinel:ban list\|add\|remove <ip> [-d seconds] [-r reason]` | Manage IP bans |
 | `magesentinel:events [--ip=…] [--limit=…]` | Recent security events |
+
+## Guest order lookup protection
+
+Magento's guest "Orders and Returns" form shows a full order (names, addresses, items) to anyone who supplies an
+order number, a billing last name, and an email **or ZIP code**. ZIP codes have few possible values and order
+numbers are sequential, so bots guess them at scale, often from many IPs. Every `sales/guest/*` page and the
+GraphQL `guestOrder` query accept the same inputs. Shield offers three layers, which work together.
+
+### 1. Rate limits (on by default)
+
+| Limit | Default | Stops |
+|---|---|---|
+| Per IP (`ratelimit/order_lookup_*`) | 10 per 10 minutes | One machine trying many orders |
+| Per order number, all IPs (`ratelimit/order_lookup_order_*`) | 5 per hour | Many IPs guessing the ZIP or last name of one order |
+
+Batching many `guestOrder` lookups into one GraphQL request is blocked outright. Lookup spikes across the whole
+site raise a campaign alert. The per-order limit counts attempts, so an attacker can use up an order's attempts
+and lock out its real owner for an hour; that customer can use the emailed link below or sign in.
+
+### 2. Emailed secure link (opt-in, recommended)
+
+*Stores › Configuration › ReliantUs › MageSentinel Shield › Guest Order Lookup (Orders and Returns) › How Guests
+View an Order › Email a secure link.*
+
+The form then **never shows order data**. Whatever the visitor types, they get the same message: "If the details
+match an order, we have emailed a secure link to the address on that order." Only if the order number, last
+name and email or ZIP all match is a signed, expiring link sent, and always to the address already on the order,
+never one typed into the form. Guessing therefore reveals nothing, and succeeding needs the customer's inbox.
+
+- Covers the form and every `sales/guest/*` page, because they all call the same Magento method.
+- Links are signed with a key derived from your encryption key and expire (default 30 minutes).
+- The matching and email run **after the response is sent**, so response time cannot reveal a match. This
+  needs PHP-FPM; under other setups a match takes noticeably longer to answer.
+- At most one email per order every two minutes, so the form cannot be used to mail-bomb a customer.
+- Trade-off: a customer who mistypes gets no email and no error. The message tells them to check their details
+  and spam folder.
+
+### 3. reCAPTCHA (opt-in)
+
+Magento has no reCAPTCHA option for this form, so Shield adds one: *Stores › Configuration › Security › Google
+reCAPTCHA Storefront › Enable for Guest Order Lookup*. Configure your reCAPTCHA keys there first. It is validated
+on every `sales/guest/*` POST, not only the form's own page, so it cannot be bypassed by posting the same fields
+to another guest page. If you embed Magento's "Orders and Returns" widget on other pages, those copies will not
+show the CAPTCHA and their submissions will be rejected, so remove them or use the email-link mode.
+
+reCAPTCHA slows bots; it does not stop a determined person or a solving service. The emailed link is the layer
+that removes the exposure.
+
+### Not covered
+
+- **GraphQL `guestOrder` / `guestOrderByToken` (headless storefronts).** The link and CAPTCHA are part of the
+  Magento-rendered pages, so GraphQL is protected by the rate limits only. If your storefront does not use it,
+  block it at the edge.
+- **Sequential order numbers** make guessing easier. Consider non-sequential numbering.
 
 ## Recovery
 

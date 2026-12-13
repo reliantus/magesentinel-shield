@@ -128,11 +128,40 @@
                 <field id="cart_period" translate="label" type="text" sortOrder="230" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Guest Cart Creation - Period (seconds)</label>
                 </field>
+                <field id="order_lookup_limit" translate="label" type="text" sortOrder="232" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Order Lookup per IP - Limit</label>
+                    <comment>Attempts to view a guest order (Orders and Returns form, sales/guest pages, GraphQL guestOrder) from one IP.</comment>
+                </field>
+                <field id="order_lookup_period" translate="label" type="text" sortOrder="234" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Order Lookup per IP - Period (seconds)</label>
+                </field>
+                <field id="order_lookup_order_limit" translate="label" type="text" sortOrder="236" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Order Lookup per Order Number - Limit</label>
+                    <comment>Attempts against the same order number from ALL IPs. Stops ZIP / last-name guessing from rotating IPs. A customer who exhausts it can use the link in their order email or sign in.</comment>
+                </field>
+                <field id="order_lookup_order_period" translate="label" type="text" sortOrder="238" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Guest Order Lookup per Order Number - Period (seconds)</label>
+                </field>
                 <field id="global_limit" translate="label" type="text" sortOrder="240" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Global Requests per IP (0 = off) - Limit</label>
                 </field>
                 <field id="global_period" translate="label" type="text" sortOrder="250" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Global Requests per IP (0 = off) - Period (seconds)</label>
+                </field>
+            </group>
+            <group id="guest_orders" translate="label" sortOrder="35" showInDefault="1" showInWebsite="1" showInStore="0">
+                <label>Guest Order Lookup (Orders and Returns)</label>
+                <comment>Magento shows a guest order to anyone who enters a matching order number, billing last name and email or ZIP code. Bots guess these at scale. Turn on a secure emailed link, and reCAPTCHA below under Security &gt; Google reCAPTCHA Storefront.</comment>
+                <field id="access_mode" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="0">
+                    <label>How Guests View an Order</label>
+                    <source_model>ReliantUs\MageSentinelShield\Model\Config\Source\GuestOrderAccess</source_model>
+                    <comment>Email link: the form always answers the same way and emails a signed link to the address on the order. Guessing then reveals nothing and needs access to the customer's inbox. Customers who mistype get no email.</comment>
+                </field>
+                <field id="link_minutes" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="0">
+                    <label>Emailed Link Lifetime (minutes)</label>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                    <comment>5 to 1440. Default 30.</comment>
+                    <depends><field id="access_mode">email_link</field></depends>
                 </field>
             </group>
             <group id="ban" translate="label" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
@@ -250,6 +279,15 @@
                     <label>Max Events Written to Database per Minute</label>
                     <validate>validate-zero-or-greater validate-digits</validate>
                     <comment>Site-wide cap that keeps database writes flat during distributed attacks. Events over the cap still go to var/log/magesentinel.log, and one summary row per minute records how many. 0 = unlimited.</comment>
+                </field>
+            </group>
+        </section>
+        <section id="recaptcha_frontend">
+            <group id="type_for">
+                <field id="guest_order_lookup" translate="label" type="select" sortOrder="150" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Enable for Guest Order Lookup</label>
+                    <source_model>Magento\ReCaptchaAdminUi\Model\OptionSource\Type</source_model>
+                    <comment>Added by MageSentinel Shield. Magento has no reCAPTCHA option for the Orders and Returns form.</comment>
                 </field>
             </group>
         </section>

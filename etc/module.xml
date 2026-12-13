@@ -11,6 +11,11 @@
             <module name="Magento_AdminNotification"/>
             <module name="Magento_Webapi"/>
             <module name="Magento_GraphQl"/>
+            <module name="Magento_Customer"/>
+            <module name="Magento_Sales"/>
+            <module name="Magento_ReCaptchaUi"/>
+            <module name="Magento_ReCaptchaAdminUi"/>
+            <module name="Magento_ReCaptchaFrontendUi"/>
         </sequence>
     </module>
 </config>

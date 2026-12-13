@@ -1,4 +1,5 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
     <template id="magesentinel_shield_alert" label="MageSentinel Shield Security Alert" file="alert.html" type="text" module="ReliantUs_MageSentinelShield" area="adminhtml"/>
+    <template id="magesentinel_guest_order_access" label="MageSentinel Shield Guest Order Access Link" file="guest_order_access.html" type="html" module="ReliantUs_MageSentinelShield" area="frontend"/>
 </config>

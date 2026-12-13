@@ -37,12 +37,14 @@ class EndpointClassifier
         'subscribeEmailToNewsletter' => 'spam',
         'createProductReview' => 'spam',
         'sendEmailToFriend' => 'spam',
+        'guestOrder' => 'order_lookup',
+        'guestOrderByToken' => 'order_lookup',
         'createGuestCart' => 'cart',
         'createEmptyCart' => 'cart',
     ];
 
     /** Buckets where repeating the operation inside ONE request (alias batching) is an attack. */
-    private const NO_BATCH_BUCKETS = ['login', 'password_reset', 'coupon', 'payment', 'enumeration', 'register'];
+    private const NO_BATCH_BUCKETS = ['login', 'password_reset', 'coupon', 'payment', 'enumeration', 'register', 'order_lookup'];
 
     /** [method regex, path regex, bucket] — storefront controllers (lower-cased path). */
     private const FRONTEND_ROUTES = [
@@ -51,6 +53,11 @@ class EndpointClassifier
         ['POST', '#(?:^|/)customer/account/createpost#', 'register'],
         ['POST', '#(?:^|/)customer/account/(?:forgotpasswordpost|resetpasswordpost)#', 'password_reset'],
         ['POST', '#(?:^|/)checkout/cart/couponpost#', 'coupon'],
+        // Guest "Orders and Returns" lookup. Every sales/guest/* page accepts the oar_* POST fields,
+        // so all of them are brute-force surfaces for order data (number + last name + ZIP/email).
+        ['POST', '#(?:^|/)sales/guest/#', 'order_lookup'],
+        // The emailed link: signed, so not guessable, but every attempt is still counted per IP.
+        ['GET', '#(?:^|/)magesentinel/order/access#', 'order_lookup'],
         ['POST', '#(?:^|/)(?:contact/index/post|newsletter/subscriber/new|review/product/post|sendfriend/product/sendmail'
             . '|productalert/add)#', 'spam'],
         ['POST', '#(?:^|/)(?:multishipping/checkout/overviewpost|paypal/express/placeorder|braintree/paypal/placeorder)#', 'payment'],
@@ -69,12 +76,12 @@ class EndpointClassifier
     ];
 
     /**
-     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string}
+     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string, order: ?string}
      *         buckets: bucket => hits; signals: ruleId => score (abuse patterns)
      */
     public function classify(HttpRequest $request, string $area, string $body): array
     {
-        $result = ['buckets' => [], 'signals' => [], 'account' => null, 'cart' => null];
+        $result = ['buckets' => [], 'signals' => [], 'account' => null, 'cart' => null, 'order' => null];
         $method = strtoupper((string)$request->getMethod());
         $path = strtolower((string)parse_url((string)$request->getRequestUri(), PHP_URL_PATH));
 
@@ -103,6 +110,9 @@ class EndpointClassifier
                 $result['account'] = is_array($decoded) && is_string($decoded['username'] ?? null)
                     ? $decoded['username'] : null;
             }
+        } elseif ($area === 'frontend' && isset($result['buckets']['order_lookup'])) {
+            $number = $request->getPost('oar_order_id');
+            $result['order'] = is_string($number) ? $number : null;
         } elseif ($area === 'frontend' && isset($result['buckets']['login'])) {
             $login = $request->getPost('login');
             if (is_array($login) && is_string($login['username'] ?? null)) {
@@ -117,12 +127,13 @@ class EndpointClassifier
         if ($result['account'] !== null) {
             $result['account'] = strtolower(trim($result['account']));
         }
+        $result['order'] = $this->normalizeOrderNumber($result['order']);
         return $result;
     }
 
     /**
-     * @param array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string} $result
-     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string}
+     * @param array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string, order: ?string} $result
+     * @return array{buckets: array<string,int>, signals: array<string,int>, account: ?string, cart: ?string, order: ?string}
      */
     private function classifyGraphQl(HttpRequest $request, string $body, array $result): array
     {
@@ -164,6 +175,9 @@ class EndpointClassifier
                 if ($bucket === 'payment' && $result['cart'] === null) {
                     $result['cart'] = $this->extractCartId($query, $operation['variables'] ?? null);
                 }
+                if ($name === 'guestOrder' && $result['order'] === null) {
+                    $result['order'] = $this->extractOrderNumber($query, $operation['variables'] ?? null);
+                }
             }
             if (str_contains($query, '__schema')) {
                 $result['signals']['GQL-003'] = 2; // schema introspection = reconnaissance
@@ -172,6 +186,7 @@ class EndpointClassifier
         if ($result['account'] !== null) {
             $result['account'] = strtolower(trim($result['account']));
         }
+        $result['order'] = $this->normalizeOrderNumber($result['order']);
         return $result;
     }
 
@@ -188,6 +203,29 @@ class EndpointClassifier
             }
         }
         return preg_match('/\bemail\s*:\s*"([^"]{1,254})"/', $query, $m) ? $m[1] : null;
+    }
+
+    /** Order numbers are compared case- and whitespace-insensitively so variants share one counter. */
+    private function normalizeOrderNumber(?string $number): ?string
+    {
+        $number = strtolower(preg_replace('/[^a-z0-9-]/i', '', (string)$number) ?? '');
+        return $number === '' ? null : substr($number, 0, 32);
+    }
+
+    private function extractOrderNumber(string $query, mixed $variables): ?string
+    {
+        if (is_string($variables)) {
+            $variables = json_decode($variables, true);
+        }
+        if (is_array($variables)) {
+            if (is_string($variables['number'] ?? null)) {
+                return $variables['number'];
+            }
+            if (is_array($variables['input'] ?? null) && is_string($variables['input']['number'] ?? null)) {
+                return $variables['input']['number'];
+            }
+        }
+        return preg_match('/\bnumber\s*:\s*"([^"]{1,64})"/', $query, $m) ? $m[1] : null;
     }
 
     private function extractCartId(string $query, mixed $variables): ?string

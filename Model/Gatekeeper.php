@@ -20,7 +20,7 @@ class Gatekeeper
     private const PROTECTED_AREAS = [Area::AREA_FRONTEND, Area::AREA_WEBAPI_REST, Area::AREA_WEBAPI_SOAP, Area::AREA_GRAPHQL];
 
     /** Buckets that also feed the site-wide (all IPs) distributed-attack detector. */
-    private const CAMPAIGN_BUCKETS = ['login', 'payment', 'register', 'password_reset', 'coupon'];
+    private const CAMPAIGN_BUCKETS = ['login', 'payment', 'register', 'password_reset', 'coupon', 'order_lookup'];
 
     public function __construct(
         private readonly Config $config,
@@ -131,6 +131,13 @@ class Gatekeeper
             }
             if ($classification['account'] !== null && isset($buckets['login'])) {
                 $decision = $this->limit('login_account', 'acct:' . $classification['account'], 1, $ip, $request, $context);
+                if ($decision) {
+                    return $decision;
+                }
+            }
+            // Guest order lookup: the same order number attacked from many IPs (ZIP / last-name guessing).
+            if ($classification['order'] !== null && isset($buckets['order_lookup'])) {
+                $decision = $this->limit('order_lookup_order', 'order:' . $classification['order'], $buckets['order_lookup'], $ip, $request, $context);
                 if ($decision) {
                     return $decision;
                 }

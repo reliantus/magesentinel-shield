@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Guest order lookup: emailed secure link instead of showing the order to whoever guesses the details -->
+    <type name="Magento\Sales\Helper\Guest">
+        <plugin name="magesentinel_shield_guest_order_lookup" type="ReliantUs\MageSentinelShield\Plugin\GuestOrderLookupPlugin"/>
+    </type>
+    <preference for="ReliantUs\MageSentinelShield\Model\GuestOrder\DeferredRunnerInterface" type="ReliantUs\MageSentinelShield\Model\GuestOrder\ShutdownRunner"/>
+
+    <!-- reCAPTCHA block placement inside Magento's guest lookup form -->
+    <type name="Magento\Sales\Block\Widget\Guest\Form">
+        <plugin name="magesentinel_shield_guest_form_captcha" type="ReliantUs\MageSentinelShield\Plugin\GuestFormCaptchaPlugin"/>
+    </type>
+</config>

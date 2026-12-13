@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [1.0.1] - 2026-12-12
+
+### Added
+- Guest order lookup brute-force protection: limits per IP and per order number (across all IPs) for the
+  Orders and Returns form, every `sales/guest/*` page and GraphQL `guestOrder` / `guestOrderByToken`, including
+  blocking of batched `guestOrder` lookups and campaign alerts.
+- Optional "email a secure link" mode for guest order lookup: the form always gives the same answer and emails a
+  signed, expiring link to the address on the matching order, so guessing reveals no order data.
+- reCAPTCHA support for the guest order lookup form (Magento has none), enforced on every `sales/guest/*` POST.
+- Audit findings for the guest order lookup setting and its reCAPTCHA coverage.
+
 ## [1.0.0] - 2026-12-12
 
 First public release.

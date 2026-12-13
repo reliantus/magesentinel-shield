@@ -1,0 +1,49 @@
+<!--@subject {{trans "Your secure link to view order #%order_id" order_id=$order_increment_id}} @-->
+<!--@vars {
+"var store.frontend_name":"Store Frontend Name",
+"var customer_name":"Customer Name",
+"var order_increment_id":"Order Number",
+"var access_url":"Secure Link",
+"var expires_minutes":"Link Lifetime (minutes)"
+} @-->
+{{template config_path="design/email/header_template"}}
+
+<table>
+    <tr class="email-intro">
+        <td>
+            <p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+            <p>
+                {{trans "Someone asked to view order #%order_id at %store_name. Use the button below to see it." order_id=$order_increment_id store_name=$store.frontend_name}}
+            </p>
+            <p>
+                {{trans "This link works for %minutes minutes." minutes=$expires_minutes}}
+            </p>
+        </td>
+    </tr>
+    <tr class="email-summary">
+        <td>
+            <table class="button" width="100%">
+                <tr>
+                    <td>
+                        <table class="inner-wrapper" border="0" cellpadding="0" cellspacing="0" align="center">
+                            <tr>
+                                <td align="center">
+                                    <a href="{{var access_url}}" target="_blank">{{trans "View my order"}}</a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <p>
+                {{trans "If you did not ask to view this order, you can ignore this email. Nobody can see your order without this link, and we have not shared it with anyone."}}
+            </p>
+        </td>
+    </tr>
+</table>
+
+{{template config_path="design/email/footer_template"}}

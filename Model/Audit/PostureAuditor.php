@@ -103,6 +103,7 @@ class PostureAuditor
             'recaptcha_frontend/type_for/coupon_code' => 'coupon code',
             'recaptcha_frontend/type_for/contact' => 'contact form',
             'recaptcha_frontend/type_for/newsletter' => 'newsletter',
+            'recaptcha_frontend/type_for/guest_order_lookup' => 'guest order lookup',
             'recaptcha_backend/type_for/user_login' => 'admin login',
             'recaptcha_backend/type_for/user_forgot_password' => 'admin forgot password',
         ];
@@ -118,6 +119,14 @@ class PostureAuditor
             $missing ? 'missing: ' . implode(', ', $missing) : 'all covered',
             'Configure reCAPTCHA v3/invisible (Stores > Config > Security > Google reCAPTCHA) for storefront, REST and GraphQL; '
             . 'consider an edge bot-management product, since solver services and AI agents bypass CAPTCHA alone.'
+        );
+        $guestMode = (string)$this->scopeConfig->getValue('magesentinel_shield/guest_orders/access_mode');
+        $f[] = $this->finding(
+            $guestMode === Config::GUEST_ORDER_EMAIL_LINK ? self::PASS : self::MEDIUM,
+            'BOT-GUESTORDER', 'Guest order lookup (Orders and Returns)',
+            $guestMode === Config::GUEST_ORDER_EMAIL_LINK ? 'emailed secure link' : 'shows the order to anyone who guesses number + last name + ZIP/email',
+            'Set Stores > Configuration > ReliantUs > MageSentinel Shield > Guest Order Lookup to "Email a secure link", '
+            . 'so brute-forcing the form reveals no order data.'
         );
         $this->expectValue($f, 'sales/backpressure/enabled', '1', self::HIGH, 'BOT-BACKPRESSURE',
             'Native order-placement rate limiting (sales/backpressure)');
