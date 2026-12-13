@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-13
+
+### Fixed
+- `checkout_static_js` integrity drift detection only ever tracked a hardcoded list of Magento-branded module
+  namespaces (`Magento_Checkout`, `Magento_Payment`, `Magento_Paypal`, etc.), so a store's actual payment
+  gateway module - Stripe, Adyen, Authorize.net or any other non-Magento-branded extension - had zero
+  coverage on its deployed checkout JS. Tracked modules are now discovered dynamically via
+  `PackageInfo::getRequiredBy()` against `magento/module-payment`, `module-checkout`, `module-vault` and
+  `module-quote`, so any module declaring a dependency on one of those is tracked automatically, Magento-core
+  or third-party alike.
+
 ## [1.0.5] - 2026-12-13
 
 ### Fixed
