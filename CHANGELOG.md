@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-13
+
+### Fixed
+- Magento's TwoFactorAuth module exposes a separate, "anonymous"-resource REST route per 2FA provider
+  (`/v1/tfa/provider/{google,authy,duo_security,u2fkey}/...`: authenticate, verify, send-token, configure,
+  activate), each taking a username+password and, for most, an OTP/passcode - a second path to an admin
+  access token, and a password oracle even where it isn't. None of it matched the existing
+  `/v1/integration/admin/token` rate limit, so a stolen or guessed admin password let an attacker
+  brute-force the six-digit OTP completely unthrottled. Every `/v1/tfa/provider/*` POST now shares the
+  `login` rate-limit bucket.
+
 ## [1.0.8] - 2026-12-13
 
 ### Fixed
