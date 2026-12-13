@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- Firewall bypass via encoded payloads: a serialized PHP object, PHP tag or template directive wrapped in
+  base64, base64url, hex or gzip/zlib (the form a cookie or API field takes when the application decodes it
+  before `unserialize()`, as in the Mirasvit Cache Warmer CVE-2026-45247 class) matched no signature. The
+  normalizer now decodes such tokens (bounded in size, count and depth) and scans the readable result too.
+- JSON-escaped quotes (`O:8:\"stdClass\"`) hid a serialized object inside any JSON REST/GraphQL field from
+  `DES-001`; JSON `\"` and `\/` escapes are now unescaped before matching.
+
 ## [1.0.12] - 2026-12-13
 
 ### Added
