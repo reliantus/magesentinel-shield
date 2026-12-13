@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-13
+
 ### Changed
 - Renamed the two audit finding IDs left over from the Aegis name: `AEG-MODE` is now `SHD-MODE` and `AEG-ALERT` is
   now `SHD-ALERT`. Update any script that matches on the old IDs in `magesentinel:audit --json` output.
