@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-13
+
 ### Fixed
 - Body-inspection bypass: raw request bodies were skipped whenever the Content-Type header merely *contained*
   the text `multipart/form-data`, so `application/json; x=multipart/form-data` switched off every body
