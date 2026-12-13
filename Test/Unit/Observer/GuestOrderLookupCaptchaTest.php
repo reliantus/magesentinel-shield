@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace ReliantUs\MageSentinelShield\Test\Unit\Observer;
 
-use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\ActionInterface;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\Event\Observer;
@@ -22,9 +22,8 @@ class GuestOrderLookupCaptchaTest extends TestCase
         $request->method('getControllerName')->willReturn($controller);
         $request->method('isPost')->willReturn($post);
         $request->method('getPost')->willReturn($orderId);
-        $action = $this->createStub(Action::class);
-        $action->method('getRequest')->willReturn($request);
-        $action->method('getResponse')->willReturn($this->createStub(HttpResponse::class));
+        // A plain ActionInterface controller has no getRequest()/getResponse(); the observer must not need them.
+        $action = $this->createStub(ActionInterface::class);
         $enabled = $this->createStub(IsCaptchaEnabledInterface::class);
         $enabled->method('isCaptchaEnabledFor')->willReturnCallback(fn ($key) => $captchaOn && $key === 'guest_order_lookup');
         $handler = $this->createMock(RequestHandlerInterface::class);
@@ -32,7 +31,8 @@ class GuestOrderLookupCaptchaTest extends TestCase
         $url = $this->createStub(UrlInterface::class);
         $url->method('getUrl')->willReturn('https://shop.test/sales/guest/form/');
 
-        (new GuestOrderLookupCaptcha($enabled, $handler, $url))->execute(new Observer(['controller_action' => $action]));
+        (new GuestOrderLookupCaptcha($enabled, $handler, $url, $this->createStub(HttpResponse::class)))
+            ->execute(new Observer(['controller_action' => $action, 'request' => $request]));
     }
 
     public function testChecksTheLookupFormPost(): void
