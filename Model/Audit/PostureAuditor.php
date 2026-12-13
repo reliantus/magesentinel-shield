@@ -196,10 +196,10 @@ class PostureAuditor
 
         // --- MageSentinel Shield itself ----------------------------------------------------------------------
         $f[] = $this->finding($this->config->isEnabled() && !$this->config->isMonitorOnly() ? self::PASS : self::MEDIUM,
-            'AEG-MODE', 'MageSentinel Shield enforcement', !$this->config->isEnabled() ? 'disabled' : ($this->config->isMonitorOnly() ? 'monitor only' : 'blocking'),
+            'SHD-MODE', 'MageSentinel Shield enforcement', !$this->config->isEnabled() ? 'disabled' : ($this->config->isMonitorOnly() ? 'monitor only' : 'blocking'),
             'Run in monitor mode for a few days, review var/log/magesentinel.log, then switch to block.');
         $f[] = $this->finding($this->config->getAlertEmail() !== '' || $this->config->getWebhookUrl() !== '' ? self::PASS : self::MEDIUM,
-            'AEG-ALERT', 'Security alert destination',
+            'SHD-ALERT', 'Security alert destination',
             $this->config->getAlertEmail() !== '' || $this->config->getWebhookUrl() !== '' ? 'configured' : 'admin inbox only',
             'Set magesentinel_shield/alerts/email and/or webhook_url so incidents reach a human 24/7.');
 
