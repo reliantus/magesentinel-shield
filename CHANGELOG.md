@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-13
+
+### Added
+- New `enabled_modules` integrity check: a full attacker-installed module - its own controller, observer
+  or `crontab.xml` job, reached through Magento's normal routing rather than a bare file under `pub/` -
+  was invisible to every existing check, since nothing tracked *which modules are enabled* at all. A
+  newly-enabled module now drift-detects as `[NEW]`.
+
 ## [1.0.10] - 2026-12-13
 
 ### Fixed
