@@ -67,6 +67,16 @@ class SignatureLibrary
                 'description' => 'Template filter method chaining (directive gadget)',
             ],
             [
+                'id' => 'TPL-003',
+                'category' => self::CATEGORY_TEMPLATE,
+                'score' => 10,
+                // StyleSmuggler stage 2 (CVE-2026-75650): styles[first] names a planted var/report file for
+                // the template layer to include; generatorClass/second/with_resolved complete the gadget.
+                'pattern' => '/\bstyles["\']?\s*(?:\[\s*["\']?|:\s*\{\s*["\']?)(?:first|second|generatorClass|with_resolved)\b/i',
+                'surfaces' => [self::SURFACE_QUERY, self::SURFACE_POST, self::SURFACE_BODY],
+                'description' => 'Template include gadget parameters (StyleSmuggler stage 2)',
+            ],
+            [
                 'id' => 'PHP-001',
                 'category' => self::CATEGORY_PHP,
                 'score' => 10,

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- New `TPL-003` firewall signature for StyleSmuggler (CVE-2026-75650) stage 2: the `styles[first]`,
+  `styles[generatorClass]`, `styles[second]` and `styles[with_resolved]` parameters (query, form or JSON
+  body) that make the template layer include a planted `var/report/` file were not matched by any rule.
+- New `report_files` integrity check: flags PHP open tags inside `var/report/` crash reports - the
+  StyleSmuggler stage 1 payload - including on stores that have since been patched, since patching does not
+  remove an already-planted file.
+
 ## [1.0.11] - 2026-12-13
 
 ### Added

@@ -59,6 +59,7 @@
                 <item name="media_executables" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\MediaExecutables</item>
                 <item name="pub_entrypoints" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\PubEntrypoints</item>
                 <item name="critical_files" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\CriticalFiles</item>
+                <item name="report_files" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\ReportFiles</item>
                 <item name="enabled_modules" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\EnabledModules</item>
                 <item name="checkout_static_js" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\CheckoutStaticJs</item>
                 <item name="config_scripts" xsi:type="object">ReliantUs\MageSentinelShield\Model\Integrity\Check\ConfigScripts</item>

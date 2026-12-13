@@ -36,6 +36,9 @@ class RequestInspectorTest extends TestCase
             'template directive (full-width unicode)' => [S::SURFACE_POST, 'comment=｛｛var x｝｝', 'TPL-001'],
             'template directive (comment split)' => [S::SURFACE_BODY, '{{/**/css file="../../var/log/system.log"}}', 'TPL-001'],
             'template directive in header' => [S::SURFACE_HEADER, 'HTTP_X_FORWARDED_HOST: {{inlinecss file="x"}}', 'TPL-001'],
+            'stylesmuggler stage 2, bracket keys in query' => [S::SURFACE_QUERY, 'styles%5Bfirst%5D=../var/report/abc&styles%5BgeneratorClass%5D=x', 'TPL-003'],
+            'stylesmuggler stage 2, bracket keys in form post' => [S::SURFACE_POST, 'styles[with_resolved][0][_i_]=1', 'TPL-003'],
+            'stylesmuggler stage 2, json object body' => [S::SURFACE_BODY, '{"query":"{a}","styles":{"first":"../var/report/abc"}}', 'TPL-003'],
             'php log poisoning in UA' => [S::SURFACE_HEADER, 'HTTP_USER_AGENT: <?php system($_GET["c"]); ?>', 'PHP-001'],
             'php short echo' => [S::SURFACE_BODY, '{"styles":"<?=`id`?>"}', 'PHP-001'],
             'php eval base64' => [S::SURFACE_POST, 'x=eval(base64_decode("ZWNobyAx"))', 'PHP-001'],
@@ -93,6 +96,8 @@ class RequestInspectorTest extends TestCase
             [S::SURFACE_PATH, '/rest/default/V1/guest-carts/abc123/payment-information'],
             [S::SURFACE_HEADER, "HTTP_USER_AGENT: Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15\nHTTP_ACCEPT: text/html,application/xhtml+xml"],
             [S::SURFACE_COOKIE, 'PHPSESSID=abc; mage-messages=%5B%5D; section_data_ids=%7B%22cart%22%3A1712%7D; form_key=Xy12'],
+            [S::SURFACE_QUERY, 'q=hair+styles+first+time&styles=modern&product_list_order=name'],
+            [S::SURFACE_BODY, '{"query":"{ products(filter:{name:{match:\\"styles\\"}}){ items{ name } } }"}'],
             [S::SURFACE_POST, 'comment=Use the code {SAVE10} at checkout, or javascript disabled mode'],
         ];
     }
