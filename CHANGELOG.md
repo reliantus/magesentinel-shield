@@ -6,7 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-13
+
 ### Fixed
+- Blocking a `/graphql` request (a WAF signature hit, a rate limit, a ban, alias batching) threw an uncaught
+  TypeError and reached the client as a bare HTTP 500 instead of a clean JSON error. The protection itself still
+  applied - the blocked request's resolver never ran - but the crash was noisy and gave away that a WAF was
+  present. `Magento\GraphQl\Controller\GraphQl::dispatch()` declares a native `: ResponseInterface` return
+  type that a `Controller\Result\Raw` block response does not satisfy; the block response is now built on the
+  request's own `Response\Http` object instead, which satisfies it on every route, GraphQL included.
 - WAF bypass: on the query-string surface, a keyword signature that requires real whitespace (`\s+`)
   between tokens - the SQL injection OR/AND and UNION...SELECT branches, and the command-injection tool-name
   branches - could be dodged by encoding every space as a literal `+` instead of `%20`. A query string is
