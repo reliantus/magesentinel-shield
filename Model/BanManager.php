@@ -14,6 +14,8 @@ class BanManager
 {
     public const TABLE = 'magesentinel_ban';
     private const CACHE_PREFIX = 'ban_';
+    private const PURGE_BATCH = 5000;
+    private const PURGE_PAUSE_MICROSECONDS = 50000;
 
     public function __construct(
         private readonly ResourceConnection $resource,
@@ -78,11 +80,38 @@ class BanManager
                 $this->store->set($this->cacheKey($row['ip']), (string)$expiresTs, $expiresTs - time());
             }
         }
-        $this->resource->getConnection()->delete(
-            $this->resource->getTableName(self::TABLE),
-            ['expires_at <= ?' => gmdate('Y-m-d H:i:s')]
-        );
+        $this->purgeExpired();
         return count($active);
+    }
+
+    /**
+     * Deletes expired bans in small batches with a short pause between them, so a ban table bloated by a
+     * distributed attack never holds one long range lock that stalls concurrent ban upserts.
+     * ORDER BY uses the same index as the WHERE (expires_at) to avoid a filesort over every expired row.
+     *
+     * @return int number of rows deleted
+     */
+    public function purgeExpired(
+        int $batchSize = self::PURGE_BATCH,
+        int $pauseMicroseconds = self::PURGE_PAUSE_MICROSECONDS
+    ): int {
+        $connection = $this->resource->getConnection();
+        $batchSize = max(1, $batchSize);
+        $sql = sprintf(
+            'DELETE FROM %s WHERE expires_at <= ? ORDER BY expires_at LIMIT %d',
+            $connection->quoteIdentifier($this->resource->getTableName(self::TABLE)),
+            $batchSize
+        );
+        $cutoff = gmdate('Y-m-d H:i:s');
+        $total = 0;
+        do {
+            $deleted = (int)$connection->query($sql, [$cutoff])->rowCount();
+            $total += $deleted;
+            if ($deleted >= $batchSize && $pauseMicroseconds > 0) {
+                usleep($pauseMicroseconds);
+            }
+        } while ($deleted >= $batchSize);
+        return $total;
     }
 
     private function cacheKey(string $ip): string

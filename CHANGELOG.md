@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- The event purge ordered by `event_id` while filtering on `created_at`, which made MariaDB 11.8 range-scan the
+  `created_at` index and filesort every expired row: about 21 s per 5,000-row batch on a 10 million row table.
+  It now orders by `created_at` (about 0.17 s per batch).
+- `BanManager::sync()` removed expired bans with one unbatched `DELETE`. It now deletes in batches of 5,000 with
+  a short pause (`BanManager::purgeExpired()`), so a ban table bloated by a distributed attack cannot hold a
+  long range lock against concurrent ban inserts.
+
+### Documentation
+- README: added measured firewall, large-body and database-under-load benchmarks.
+
 ## [1.0.15] - 2026-12-13
 
 ### Fixed

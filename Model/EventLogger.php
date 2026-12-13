@@ -178,6 +178,9 @@ class EventLogger
     /**
      * Deletes in small batches with a short pause between them, so a table bloated by an attack never
      * holds long locks or floods replication.
+     *
+     * ORDER BY must use the same index as the WHERE (created_at). Ordering by event_id made MariaDB 11.8 range-scan
+     * created_at and filesort every matching row: ~20 s per batch on a 10M-row table instead of ~0.3 s.
      */
     public function purgeOlderThan(
         int $days,
@@ -186,7 +189,7 @@ class EventLogger
     ): int {
         $connection = $this->resource->getConnection();
         $sql = sprintf(
-            'DELETE FROM %s WHERE created_at < ? ORDER BY event_id LIMIT %d',
+            'DELETE FROM %s WHERE created_at < ? ORDER BY created_at LIMIT %d',
             $connection->quoteIdentifier($this->resource->getTableName(self::TABLE)),
             max(1, $batchSize)
         );

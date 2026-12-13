@@ -173,7 +173,7 @@ Measured on PHP 8.5 with OPcache:
 | Path | Cost |
 |---|---|
 | Firewall, typical page, checkout or GraphQL request | 0.02–0.04 ms |
-| Firewall, 1 MB request body | ~28 ms (bodies over `waf/max_body_bytes` are checked at the start and end) |
+| Firewall, 1 MB request body | ~30–80 ms depending on content (bodies over `waf/max_body_bytes` are checked at the start and end; see benchmarks below) |
 | Firewall, 1 MB body from an admin or integration token | ~1.7 ms (64 KB window) |
 | Cache or Redis per normal request | 1 read (ban check); counters only on sensitive actions |
 | Database per normal request | none |
@@ -188,6 +188,59 @@ Measured on PHP 8.5 with OPcache:
 - **Full-page cache:** with Varnish or a CDN, cached pages never reach PHP, so they cost nothing and are not
   checked by Shield. With Magento's built-in cache, Shield runs before the cache lookup so banned IPs are
   refused even on cached pages.
+
+### Benchmarks
+
+Measured on PHP 8.5.11 with OPcache, in a Docker container on a developer workstation (single NVMe disk),
+against MariaDB 11.8 with a 1 GB InnoDB buffer pool. Your hardware will differ; the ratios between rows
+should hold. State was held in memory, so Redis round-trips (typically 0.1–0.5 ms each on a local socket) are
+not included.
+
+**Firewall CPU per request** (`Gatekeeper::evaluate` end to end: inspection, classification and rate limits;
+5,000 iterations, rotating client IPs):
+
+| Request | JIT off | JIT on |
+|---|---|---|
+| GET home page | 78 µs | 55 µs |
+| GET category with layered-navigation filters | 87 µs | 61 µs |
+| POST add to cart (form) | 107 µs | 75 µs |
+| POST GraphQL query (3 KB) | 184 µs | 149 µs |
+| GET with a SQL injection payload (blocked) | 95 µs | 69 µs |
+
+**Large request bodies** (unauthenticated, 100 iterations; cost grows faster than body size, and a blocked
+body costs as much as an allowed one because the whole body is scanned first):
+
+| Body | Cost per request |
+|---|---|
+| JSON, 50 KB | 2.3 ms |
+| JSON, 256 KB | 11.5 ms |
+| JSON, 1 MB | 82 ms |
+| URL-encoded form, 1 MB | 67 ms |
+| Random binary, 1 MB (blocked) | 31 ms |
+| SQL injection at the end of a 1 MB body (blocked) | 77 ms |
+
+Enabling the PHP JIT does not help large bodies (the time is spent in PCRE). If your store has no legitimate
+large unauthenticated POST bodies, lower `waf/max_body_bytes` (128–256 KB is typical) and set
+`client_max_body_size` in nginx or `LimitRequestBody` in Apache so oversized requests never reach PHP.
+
+**Database under load** (10 million rows in `magesentinel_event`, about 6.5 GB, six times the buffer pool; a new
+connection per operation, as in PHP-FPM):
+
+| Operation | Result |
+|---|---|
+| Event insert at the default cap (5/s) | p50 24 ms, p99 27 ms |
+| Event insert at 20 times the cap (100/s, 16 connections) | p50 25 ms, p99 56 ms, no lock waits or errors |
+| Admin-login fingerprint count | at most 0.3 ms |
+| Event insert at 5/s during a purge | p50 43 ms, p99 203 ms, no errors |
+| Purge of old events | about 11,000 rows/s (5,000-row batches, median 170 ms) |
+| Ban upsert at 50/s (200,000-row ban table) | p50 41 ms, p99 55 ms |
+| Ban upsert at 50/s during `sync()` | p50 42 ms, p99 56 ms, max 60 ms |
+| `sync()` of 100,000 active and 250,000 expired bans | 160 ms to load active bans (61 MB of PHP memory); expired bans deleted in 50 batches of at most 95 ms |
+
+Event inserts take no contended locks (single-row, auto-commit, append-only) and are capped site-wide, so a
+flood cannot turn into database load. Both purges use `ORDER BY` on the same index as their `WHERE` clause;
+ordering the event purge by the primary key made MariaDB 11.8 filesort every expired row (about 21 s per
+batch at 10 million rows, versus 0.17 s now).
 
 ## Shared state (Redis / Valkey)
 

@@ -93,7 +93,7 @@ class EventLoggerTest extends TestCase
         });
         $this->assertSame(7, $this->logger(cap: 0)->purgeOlderThan(30, 3, 0));
         $this->assertCount(3, $queries);
-        $this->assertStringContainsString('ORDER BY event_id LIMIT 3', $queries[0][0]);
+        $this->assertStringContainsString('ORDER BY created_at LIMIT 3', $queries[0][0]);
         $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $queries[0][1][0]);
     }
 
