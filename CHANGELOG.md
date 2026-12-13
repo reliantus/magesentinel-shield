@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-13
+
 ### Fixed
 - Firewall bypass via encoded payloads: a serialized PHP object, PHP tag or template directive wrapped in
   base64, base64url, hex or gzip/zlib (the form a cookie or API field takes when the application decodes it
